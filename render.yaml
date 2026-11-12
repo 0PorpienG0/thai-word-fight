@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: thai-word-fight
+    runtime: node
+    plan: free
+    buildCommand: "echo no build needed"
+    startCommand: node server.js
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "22"

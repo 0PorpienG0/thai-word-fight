@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#0d0b1f">
+  <title>Thai Word Fight</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Noto+Sans+Thai+Looped:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="bg" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i><div class="grain"></div></div>
+
+  <!-- Home -->
+  <section id="home" class="screen narrow">
+    <div class="floaters" aria-hidden="true"><span>ก</span><span>ร</span><span>ม</span><span>ส</span><span>า</span><span>น</span><span>ท</span><span>ไ</span></div>
+    <header class="brand">
+      <div class="logo-tiles" aria-hidden="true">
+        <span class="key k1">ศึ</span><span class="key k2">ก</span><span class="key k3">คำ</span>
+      </div>
+      <h1 class="wordmark">THAI WORD <em>FIGHT</em></h1>
+      <p class="tagline">The Thai word battle · most words wins</p>
+    </header>
+
+    <div class="panel stack">
+      <label class="field">
+        <span>Your name</span>
+        <input id="name" maxlength="16" autocomplete="nickname" placeholder="e.g. Boss">
+      </label>
+      <button id="btn-create" class="btn primary big">Create room</button>
+      <div class="divider"><span>or join a friend</span></div>
+      <div class="join-row">
+        <input id="join-code" class="code-input" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="ABCD" aria-label="Room code">
+        <button id="btn-join" class="btn">Join</button>
+      </div>
+      <p id="home-hint" class="hint"></p>
+      <p id="home-error" class="error" role="alert"></p>
+    </div>
+    <p class="footnote">You can join mid-game · if you drop, rejoin with the same name to keep your score</p>
+  </section>
+
+  <!-- Lobby -->
+  <section id="lobby" class="screen narrow" hidden>
+    <div class="room-head">
+      <span class="eyebrow">Room code</span>
+      <div id="lobby-code" class="room-code"></div>
+    </div>
+
+    <div class="panel">
+      <div class="block-head"><h3>Players</h3><span id="lobby-count" class="count-pill">0</span></div>
+      <ul id="lobby-players" class="player-grid"></ul>
+    </div>
+
+    <div class="panel">
+      <div class="block-head"><h3>Game mode</h3></div>
+      <div class="modes" role="radiogroup">
+        <button data-mode="consonant" class="mode" role="radio"><span class="mode-ico">กข</span><b>Consonants</b><small>e.g. ร + ฟ</small></button>
+        <button data-mode="vowel" class="mode" role="radio"><span class="mode-ico">กา</span><b>With vowels</b><small>some rounds get a vowel</small></button>
+      </div>
+    </div>
+
+    <div class="sticky-cta">
+      <button id="btn-start" class="btn primary big">Start game</button>
+      <p id="lobby-wait" class="wait"><span class="dots-loader"><i></i><i></i><i></i></span>Waiting for the host to start</p>
+    </div>
+  </section>
+
+  <!-- Game (countdown / playing / reveal) -->
+  <section id="game" class="screen" hidden>
+    <div class="game-main">
+      <div class="hud">
+        <div class="hud-round">
+          <span id="round-label" class="round-label"></span>
+          <div id="round-pips" class="pips"></div>
+        </div>
+        <div class="ring" id="ring">
+          <svg viewBox="0 0 64 64" aria-hidden="true"><circle class="ring-track" cx="32" cy="32" r="28"/><circle id="ring-fill" class="ring-fill" cx="32" cy="32" r="28"/></svg>
+          <span id="timer" class="timer"></span>
+        </div>
+      </div>
+      <div class="timebar" hidden><div id="timebar-fill"></div></div>
+      <p id="timer-label" class="timer-label"></p>
+
+      <div id="play-area">
+        <div id="letters" class="letters"></div>
+        <div id="multiplier" class="multiplier" hidden></div>
+        <form id="word-form" class="word-form" autocomplete="off">
+          <input id="word" lang="th" enterkeyhint="send" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Type a word…" aria-label="Type a word">
+          <button id="btn-last" type="button" class="icon-btn" title="Bring back the last word to fix it" aria-label="Bring back the last word" disabled><svg class="i"><use href="#i-undo"/></svg></button>
+          <button class="icon-btn primary" type="submit" aria-label="Send word"><svg class="i"><use href="#i-send"/></svg></button>
+          <div id="floats" class="floats" aria-hidden="true"></div>
+        </form>
+        <p id="feedback" class="feedback" aria-live="polite"></p>
+        <div class="mywords-head">
+          <span class="mw-label">My words <b id="my-count">0</b></span>
+          <span class="mw-points"><b id="my-points">0</b> pts</span>
+        </div>
+        <ul id="my-words" class="chips"></ul>
+      </div>
+
+      <!-- Reveal: one card at a time — last place first, then up, then the MVP word -->
+      <div id="reveal-area" hidden>
+        <h2 id="reveal-title" class="reveal-title"></h2>
+        <div id="reveal-stage" class="reveal-stage"></div>
+        <div id="dots" class="dots"></div>
+        <button id="btn-skip" class="btn ghost small" hidden>Skip to next round<svg class="i"><use href="#i-send"/></svg></button>
+      </div>
+    </div>
+
+    <aside class="scoreboard panel">
+      <h3>Leaderboard</h3>
+      <ol id="scoreboard"></ol>
+    </aside>
+  </section>
+
+  <!-- Final -->
+  <section id="final" class="screen narrow" hidden>
+    <canvas id="confetti" class="confetti" aria-hidden="true"></canvas>
+    <div class="final-head">
+      <span class="eyebrow">Game over</span>
+      <h2 class="final-title">Final standings</h2>
+    </div>
+    <ol id="podium" class="podium"></ol>
+    <div id="game-mvp" class="mvp"></div>
+    <ol id="final-list" class="final-list panel"></ol>
+    <div class="sticky-cta">
+      <button id="btn-again" class="btn primary big">Back to lobby · play again</button>
+      <p id="final-wait" class="wait"><span class="dots-loader"><i></i><i></i><i></i></span>Waiting for the host</p>
+    </div>
+  </section>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <!-- Icons (Lucide-style strokes) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+    <symbol id="i-crown" viewBox="0 0 24 24"><path d="m2 7 5 4 5-7 5 7 5-4-2 12H4z"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.7V17c0 .6-.5 1-1 1.2C7.8 18.8 7 20.2 7 22"/><path d="M14 14.7V17c0 .6.5 1 1 1.2 1.2.6 2 2 2 3.8"/><path d="M18 2H6v7a6 6 0 0 0 12 0z"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 2.5c.7 6.3 3.2 8.8 9.5 9.5-6.3.7-8.8 3.2-9.5 9.5-.7-6.3-3.2-8.8-9.5-9.5 6.3-.7 8.8-3.2 9.5-9.5z"/></symbol>
+  </svg>
+  <script src="/app.js"></script>
+</body>
+</html>

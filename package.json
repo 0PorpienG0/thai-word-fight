@@ -1,0 +1,15 @@
+{
+  "name": "thai-word-fight",
+  "version": "0.1.0",
+  "private": true,
+  "description": "เกมหาคำภาษาไทยแบบหลายคน เล่นในเบราว์เซอร์",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/sim.js",
+    "build-dict": "node scripts/build-dictionary.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

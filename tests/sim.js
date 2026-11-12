@@ -1,0 +1,184 @@
+// End-to-end simulation: starts the server with short timers, 3 bot players play a full game.
+const { spawn } = require('child_process');
+const path = require('path');
+const assert = require('assert');
+const dict = require('../src/dictionary');
+const config = require('../src/config');
+
+const PORT = 3123;
+const BASE = `http://localhost:${PORT}`;
+const words = dict.list;
+
+const server = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
+  env: { ...process.env, PORT, BONUS_LETTER_CHANCE: 1, ROUND_SECONDS: 2, COUNTDOWN_SECONDS: 0.3, REVEAL_SECONDS_BASE: 0.5, REVEAL_SECONDS_PER_PLAYER: 0.1 },
+  stdio: ['ignore', 'pipe', 'inherit'],
+});
+
+const post = (route, body) =>
+  fetch(`${BASE}/api/${route}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
+
+function listen(creds, onState) {
+  const ctrl = new AbortController();
+  const q = new URLSearchParams({ room: creds.code, id: creds.id, token: creds.token });
+  fetch(`${BASE}/events?${q}`, { signal: ctrl.signal }).then(async (res) => {
+    const dec = new TextDecoder();
+    let buf = '';
+    try {
+      for await (const chunk of res.body) {
+        buf += dec.decode(chunk, { stream: true });
+        let i;
+        while ((i = buf.indexOf('\n\n')) >= 0) {
+          const msg = buf.slice(0, i);
+          buf = buf.slice(i + 2);
+          if (msg.startsWith('data: ')) onState(JSON.parse(msg.slice(6)));
+        }
+      }
+    } catch {}
+  });
+  return ctrl;
+}
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function waitFor(fn, ms = 15000) {
+  const t = Date.now();
+  while (Date.now() - t < ms) {
+    const v = fn();
+    if (v) return v;
+    await wait(30);
+  }
+  throw new Error('timeout waiting');
+}
+
+async function main() {
+  await new Promise((r) => server.stdout.on('data', (d) => String(d).includes('พร้อม') && r()));
+
+  const host = await post('create', { name: 'เอ' });
+  const b = await post('join', { code: host.code, name: 'บี' });
+  const c = await post('join', { code: host.code.toLowerCase(), name: 'ซี' });
+  assert.strictEqual((await post('join', { code: 'ZZZZ', name: 'x' })).error, 'ไม่พบห้องนี้');
+
+  const st = {};
+  const ctrls = [host, b, c].map((p, i) => listen(p, (s) => (st[i] = s)));
+  await waitFor(() => st[0] && st[0].scoreboard.filter((p) => p.online).length === 3);
+
+  // Only host can change mode / start
+  assert.strictEqual((await post('action', { ...b, type: 'start' })).ok, false);
+  assert.ok((await post('action', { ...host, type: 'mode', mode: 'vowel' })).ok);
+  await waitFor(() => st[1].mode === 'vowel');
+  assert.ok((await post('action', { ...host, type: 'start' })).ok);
+
+  const totals = [0, 0, 0];
+  let vowelRounds = 0;
+  for (let round = 1; round <= 5; round++) {
+    const s = await waitFor(() => st[0].phase === 'playing' && st[0].round === round && st[0]);
+    const letters = s.letters;
+
+    if (round === 3) {
+      // Same name while that player is online: refused without the token, allowed with it.
+      const dup = await post('join', { code: host.code, name: 'บี' });
+      assert.ok(dup.error, 'duplicate online name refused');
+      const sameDevice = await post('join', { code: host.code, name: 'บี', token: b.token });
+      assert.strictEqual(sameDevice.id, b.id, 'same device can reclaim');
+      // C drops, then re-joins by name only: gets the same player and score back.
+      const before = st[0].scoreboard.find((p) => p.id === c.id).total;
+      ctrls[2].abort();
+      await waitFor(() => st[0].scoreboard.find((p) => p.id === c.id).online === false);
+      const back = await post('join', { code: host.code, name: 'ซี' });
+      assert.ok(back.rejoined && back.id === c.id, 'rejoined as the same player');
+      c.token = back.token;
+      ctrls[2] = listen(c, (x) => (st[2] = x));
+      await waitFor(() => st[0].scoreboard.find((p) => p.id === c.id).online);
+      assert.strictEqual(st[0].scoreboard.find((p) => p.id === c.id).total, before, 'score kept');
+      // A brand-new player can join mid-game.
+      const d = await post('join', { code: host.code, name: 'ดี' });
+      assert.ok(d.id && !d.rejoined && d.phase === 'playing', 'mid-game join');
+      listen(d, () => {});
+      await waitFor(() => st[0].scoreboard.some((p) => p.id === d.id && p.online));
+      console.log('reconnect + mid-game join OK');
+    }
+    assert.ok(letters.length === 2 || letters.length === 3, 'letters 2-3');
+    if (round <= 3) assert.strictEqual(letters.length, 2, 'rounds 1-3 have 2 letters');
+    const vowels = letters.filter((l) => 'าิีึืุูเแโไะัำ'.includes(l)).length;
+    assert.ok(vowels <= 1, 'vowel mode has at most one vowel');
+    vowelRounds += vowels;
+
+    let answers = words.filter((w) => /^[฀-๿]+$/.test(w) && letters.every((l) => w.includes(l)));
+    // Bonus letter: only on 2-letter rounds (chance forced to 1 here); optional, ×1.25 when used.
+    if (letters.length === 3) assert.ok(!s.bonus, '3-letter rounds have no bonus');
+    else assert.ok(s.bonus && !letters.includes(s.bonus), '2-letter round has a bonus letter');
+    if (s.bonus) {
+      const withB = answers.filter((w) => w.includes(s.bonus));
+      const withoutB = answers.filter((w) => !w.includes(s.bonus));
+      assert.ok(withB.length >= 10, 'enough bonus answers');
+      answers = [withB[0], withoutB[0], withB[1], withoutB[1]];
+    }
+    // A submits 4 words, B 1 (shared with A), C none + junk
+    for (const w of answers.slice(0, 4)) {
+      const r = await post('action', { ...host, type: 'submit', word: w });
+      assert.ok(r.ok, 'valid ' + w);
+      const base = dict.scoreWord(w).base * (letters.length === 3 ? config.THREE_LETTER_MULTIPLIER : 1);
+      const usesBonus = !!s.bonus && w.includes(s.bonus);
+      assert.strictEqual(r.entry.bonus, usesBonus);
+      assert.strictEqual(r.entry.points, Math.round((base * (usesBonus ? 1.25 : 1)) / 5) * 5, 'bonus scoring for ' + w);
+      assert.strictEqual(r.entry.points % 5, 0, 'points end in 0 or 5');
+    }
+    assert.strictEqual((await post('action', { ...host, type: 'submit', word: answers[0] })).error, 'ส่งคำนี้ไปแล้ว');
+    assert.ok((await post('action', { ...b, type: 'submit', word: ' ' + answers[0] + ' ' })).ok);
+    const bad = await post('action', { ...c, type: 'submit', word: 'กขฃฅ' });
+    assert.ok(!bad.ok);
+    const notWord = await post('action', { ...c, type: 'submit', word: letters.join('') + letters.join('') + 'ฮฮ' });
+    assert.ok(!notWord.ok);
+
+    // others only see counts while playing
+    await waitFor(() => st[2].scoreboard.find((p) => p.id === host.id).count === 4);
+    assert.strictEqual(st[2].myWords.length, 0);
+    assert.strictEqual(st[2].result, undefined);
+
+    const rv = await waitFor(() => (st[1].phase === 'reveal' || st[1].phase === 'final') && st[1].result && st[1].result.round === round && st[1]);
+    const r = rv.result;
+    const scores = r.players.map((p) => p.score);
+    assert.deepStrictEqual(scores, [...scores].sort((x, y) => x - y), 'reveal order lowest first');
+    const pa = r.players.find((p) => p.id === host.id);
+    const pb = r.players.find((p) => p.id === b.id);
+    const pc = r.players.find((p) => p.id === c.id);
+    assert.strictEqual(pa.count, 4);
+    assert.strictEqual(pb.count, 1);
+    assert.strictEqual(pc.count, 0);
+    assert.strictEqual(pc.score, 0);
+    assert.deepStrictEqual(pb.words[0].sharedWith, ['เอ']);
+    // Unique words: A's 3 words nobody else wrote get +10 each; the one B also wrote does not.
+    assert.strictEqual(pb.words[0].unique, false, 'shared word is not unique');
+    assert.strictEqual(pa.words.filter((w) => w.unique).length, 3, 'A has 3 unique words');
+    assert.ok(pa.words.every((w) => w.uniqueBonus === (w.unique ? config.UNIQUE_BONUS : 0)));
+    assert.strictEqual(pa.uniquePoints, 3 * config.UNIQUE_BONUS);
+    const sumA = pa.words.reduce((x, w) => x + w.points, 0);
+    assert.strictEqual(pa.score, sumA + pa.uniquePoints + (pa.mvp ? 20 : 0), 'round score = words + unique bonus + MVP');
+    assert.strictEqual(pb.words[0].points, pa.words.find((w) => w.word === pb.words[0].word).points, 'shared word full points');
+    assert.ok(r.mvp && r.mvp.playerName, 'has mvp');
+    totals[0] += pa.score; totals[1] += pb.score;
+    assert.strictEqual(pa.total, totals[0]);
+    if (s.bonus) assert.strictEqual(r.bonus, s.bonus);
+    console.log(`round ${round}: ${letters.join('+')}${s.bonus ? ' bonus ' + s.bonus : ''} (${answers.length} answers) A=${pa.score} [${pa.words.map((w) => w.word + ':' + w.points).join(', ')}] B=${pb.score} MVP=${r.mvp.word}`);
+  }
+
+  const f = await waitFor(() => st[0].phase === 'final' && st[0]);
+  assert.strictEqual(f.scoreboard[0].id, host.id);
+  assert.strictEqual(f.scoreboard[0].total, totals[0]);
+  assert.ok(f.gameMvp && f.gameMvp.word);
+  console.log(`rounds with a vowel: ${vowelRounds}/5`);
+  console.log('final:', f.scoreboard.map((p) => `${p.name}=${p.total}`).join(' '), 'game MVP:', f.gameMvp.word);
+
+  // back to lobby and play again resets
+  assert.ok((await post('action', { ...host, type: 'lobby' })).ok);
+  await waitFor(() => st[0].phase === 'lobby' && st[0].scoreboard.every((p) => p.total === 0));
+
+  ctrls.forEach((x) => x.abort());
+  console.log('ALL TESTS PASSED');
+}
+
+main()
+  .catch((e) => {
+    console.error('TEST FAILED:', e);
+    process.exitCode = 1;
+  })
+  .finally(() => server.kill());

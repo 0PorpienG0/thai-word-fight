@@ -370,12 +370,24 @@
     $('confirm-title').textContent = title;
     $('confirm-body').textContent = body;
     $('confirm-ok').textContent = okLabel;
-    d.returnValue = '';
+    if (confirmDone) confirmDone(false); // a newer question replaces an unanswered one
     d.showModal();
-    return new Promise((res) => d.addEventListener('close', () => res(d.returnValue === 'ok'), { once: true }));
+    return new Promise((res) => (confirmDone = res));
   }
-  // Tap outside the box = cancel.
-  $('confirm').addEventListener('click', (e) => { if (e.target === $('confirm')) $('confirm').close('cancel'); });
+  // Answer from the button clicks themselves: some browsers never fire the dialog's 'close' event.
+  let confirmDone = null;
+  function answerConfirm(yes) {
+    const done = confirmDone;
+    confirmDone = null;
+    if ($('confirm').open) $('confirm').close();
+    if (done) done(yes);
+  }
+  $('confirm').addEventListener('click', (e) => {
+    const b = e.target.closest('button[value]');
+    if (b) { e.preventDefault(); answerConfirm(b.value === 'ok'); }
+    else if (e.target === $('confirm')) answerConfirm(false); // tap outside the box = cancel
+  });
+  $('confirm').addEventListener('cancel', (e) => { e.preventDefault(); answerConfirm(false); }); // Esc key
 
   // Leave the room (anyone) and remove a player (host only, × on their tile).
   document.querySelectorAll('.leave-btn').forEach((b) => (b.onclick = async () => {

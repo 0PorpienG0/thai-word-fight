@@ -197,7 +197,7 @@ input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px
 .footnote { font-size: 13px; color: var(--muted); text-align: center; }
 
 /* ---------- lobby ---------- */
-.room-head { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 8px; }
+.room-head { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 8px; margin-bottom: 14px; }
 .room-code { display: flex; gap: 8px; }
 .room-code .key { min-width: 0; width: 58px; height: 64px; padding: 0; font-family: var(--font-display); font-size: 34px; animation: key-drop .5s var(--spring) both; }
 .room-code .key:nth-child(2) { animation-delay: .06s; }
@@ -272,6 +272,8 @@ input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px
 .game-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 
 .scoreboard { padding: 10px; border-radius: 20px; }
+/* Phones: no leaderboard strip above the game (the standings card after each round covers it). */
+@media (max-width: 767px) { .scoreboard { display: none; } }
 .scoreboard h3 { display: none; font-family: var(--font-display); font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .12em; text-transform: uppercase; margin: 4px 6px 10px; }
 #scoreboard { list-style: none; padding: 0; margin: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 #scoreboard::-webkit-scrollbar { display: none; }
@@ -292,40 +294,59 @@ input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px
 @media (min-width: 768px) {
   .screen { padding-left: 32px; padding-right: 32px; }
   #game { flex-direction: row; align-items: flex-start; gap: 28px; padding-top: 32px; }
-  .scoreboard { width: 280px; position: sticky; top: 32px; padding: 14px; }
+  .scoreboard { width: 280px; position: sticky; top: 24px; padding: 14px; }
+  #game .hud { top: 24px; margin: 0; }
+  /* the play column is narrower than the HUD so the input is not overly long */
+  #game #play-area, #game #reveal-area { max-width: 580px; width: 100%; margin: 0 auto; }
+  #play-area .letters { margin: 34px 0 38px; }
   .scoreboard h3 { display: block; }
   #scoreboard { flex-direction: column; overflow: visible; gap: 6px; }
   #scoreboard li { padding: 7px 12px 7px 12px; }
   #scoreboard .nm { flex: 1; max-width: none; }
 }
 
-/* HUD */
-.hud { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.hud-round { display: flex; flex-direction: column; gap: 6px; }
-.round-label { font-family: var(--font-display); font-size: 15px; font-weight: 700; letter-spacing: .06em; color: var(--text-2); }
-.pips { display: flex; gap: 5px; }
-.pips i { width: 26px; height: 6px; border-radius: 3px; background: var(--panel-2); transition: background-color .3s, box-shadow .3s; }
-.pips i.done { background: rgba(255, 210, 63, .55); }
-.pips i.now { background: var(--primary); box-shadow: 0 0 12px rgba(255, 210, 63, .7); }
-.ring { position: relative; width: 64px; height: 64px; flex: none; }
-.ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
-.ring circle { fill: none; stroke-width: 6; }
-.ring-track { stroke: var(--panel-2); }
-.ring-fill { stroke: var(--primary); stroke-linecap: round; stroke-dasharray: 175.93; stroke-dashoffset: 0; transition: stroke-dashoffset .25s linear, stroke .3s; filter: drop-shadow(0 0 6px rgba(255, 210, 63, .5)); }
-.ring.low .ring-fill { stroke: var(--bad); filter: drop-shadow(0 0 8px rgba(251, 113, 133, .8)); }
-.ring.low { animation: heartbeat 1s ease-in-out infinite; }
-.ring.calm .ring-fill { stroke: #a78bfa; filter: none; }
-.timer { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--font-display); font-weight: 700; font-size: 22px; font-variant-numeric: tabular-nums; }
-.ring.low .timer { color: var(--bad); }
-@keyframes heartbeat { 50% { transform: scale(1.08); } }
-.timer-label { text-align: right; font-size: 13px; color: var(--muted); min-height: 1.4em; margin-top: 2px; }
-.timer-label:empty { display: none; }
+/* HUD — one sticky card: leave · round + pips · timer chip, time bar along the bottom edge */
+.hud {
+  position: sticky; top: max(8px, env(safe-area-inset-top)); z-index: 3;
+  margin: 0 -10px; /* a bit wider than the input and cards below */
+  background: rgba(24, 20, 52, .9); border: 1px solid var(--panel-line); border-radius: 20px; overflow: hidden;
+  box-shadow: 0 12px 28px -14px rgba(0, 0, 0, .7);
+}
+.hud-row { display: flex; align-items: center; gap: 12px; padding: 8px 8px 9px; }
+.hud .leave-btn { width: 44px; height: 44px; border-radius: 14px; background: rgba(0, 0, 0, .22); color: var(--muted); }
+.hud .leave-btn .i { width: 18px; height: 18px; }
+.hud-round { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.round-label { font-family: var(--font-display); font-size: 13px; font-weight: 600; letter-spacing: .12em; color: var(--muted); line-height: 1; }
+.round-label b { color: var(--text); font-size: 15px; font-weight: 700; letter-spacing: .04em; margin-left: 7px; }
+.round-label small { font-size: 13px; font-weight: 600; letter-spacing: 0; margin-left: 1px; }
+.pips { display: flex; gap: 4px; }
+.pips i { width: 20px; height: 4px; border-radius: 2px; background: var(--panel-2); transition: background-color .3s, box-shadow .3s; }
+.pips i.done { background: rgba(255, 210, 63, .5); }
+.pips i.now { background: var(--primary); box-shadow: 0 0 8px rgba(255, 210, 63, .7); }
+.clock {
+  flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 76px; height: 44px; padding: 0 12px;
+  border-radius: 14px; background: rgba(0, 0, 0, .22); transition: background-color .3s, color .3s;
+}
+.clock-cap { font-family: var(--font-display); font-size: 11px; font-weight: 700; letter-spacing: .12em; color: var(--muted); }
+.clock-cap:empty { display: none; }
+.timer { font-family: var(--font-display); font-weight: 700; font-size: 24px; line-height: 1; font-variant-numeric: tabular-nums; }
+.timer:not(:empty)::after { content: 's'; font-size: 13px; font-weight: 600; color: var(--muted); margin-left: 1px; }
+.tb-track { height: 4px; background: rgba(255, 255, 255, .06); }
+#timebar-fill {
+  display: block; width: 100%; height: 100%; transform-origin: left center; will-change: transform;
+  background: linear-gradient(90deg, #ffb703, var(--primary)); box-shadow: 0 0 10px rgba(255, 210, 63, .6);
+}
+.hud.low .clock { background: rgba(251, 113, 133, .16); }
+.hud.low .timer { color: var(--bad); animation: heartbeat 1s ease-in-out infinite; }
+.hud.low #timebar-fill { background: var(--bad); box-shadow: 0 0 10px rgba(251, 113, 133, .7); }
+.hud.calm #timebar-fill { background: #a78bfa; box-shadow: none; }
+@keyframes heartbeat { 50% { transform: scale(1.12); } }
 
 /* Letter keys */
 /* Tile size scales down so 3 tiles (+ signs) always fit on one row. --n is set by app.js. */
 .letters {
   --n: 2; --tile: min(104px, calc((100vw - 36px - (var(--n) - 1) * 46px) / var(--n)));
-  display: flex; justify-content: center; align-items: center; gap: 14px; margin: 28px 0 26px; min-height: 130px;
+  display: flex; justify-content: center; align-items: center; gap: 14px; margin: 22px 0 28px; min-height: calc(var(--tile) * 1.06 + 10px);
 }
 .letters[data-n="3"] { --n: 3; gap: 8px; }
 .letters[data-n="3"] .plus { font-size: 20px; }
@@ -380,8 +401,8 @@ input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .countdown {
-  position: relative; display: grid; place-items: center; width: 140px; height: 140px;
-  font-family: var(--font-display); font-size: 84px; font-weight: 700; color: var(--primary);
+  position: relative; display: grid; place-items: center; width: 104px; height: 104px;
+  font-family: var(--font-display); font-size: 68px; font-weight: 700; color: var(--primary);
   text-shadow: 0 0 30px rgba(255, 210, 63, .6);
   animation: count-pop .9s var(--spring);
 }
@@ -391,7 +412,7 @@ input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px
 
 .multiplier {
   display: flex; align-items: center; justify-content: center; gap: 8px;
-  margin: 4px auto 18px; width: fit-content; max-width: 100%;
+  margin: 4px auto 20px; width: fit-content; max-width: 100%;
   font-size: clamp(11.5px, 3.5vw, 14px); font-weight: 500; color: #ffe6a3; text-align: center; white-space: nowrap;
   background: linear-gradient(90deg, rgba(251, 191, 36, .16), rgba(249, 115, 22, .16));
   border: 1px solid rgba(251, 191, 36, .4); border-radius: 999px; padding: 6px clamp(10px, 3.5vw, 16px);
@@ -433,7 +454,7 @@ input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px
 .float-pts.t3 { color: var(--gold); text-shadow: 0 0 22px rgba(251, 191, 36, .9); font-size: 34px; }
 @keyframes float-pts { 0% { opacity: 0; transform: translateY(0) scale(.6); } 20% { opacity: 1; transform: translateY(-34px) scale(1.15); } 100% { opacity: 0; transform: translateY(-72px) scale(1); } }
 
-.feedback { min-height: 1.5em; margin: 12px 0 18px; text-align: center; font-size: 15px; font-weight: 500; }
+.feedback { min-height: 22px; margin: 10px 0 14px; text-align: center; font-size: 15px; font-weight: 500; }
 .feedback.ok { color: var(--ok); }
 .feedback.bad { color: var(--bad); }
 .feedback.pop { animation: fb-in .25s var(--ease); }
@@ -485,22 +506,19 @@ input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px
 @keyframes chip-in { from { opacity: 0; transform: scale(.6) translateY(-10px); } }
 
 /* ---------- reveal ---------- */
-.reveal-title { text-align: center; font-family: var(--font-display); font-size: 18px; font-weight: 600; color: var(--text-2); margin: 18px 0 16px; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
-.reveal-title .rl { display: inline-grid; place-items: center; min-width: 38px; height: 40px; padding: 0 6px; border-radius: 11px; font-family: var(--font-letter); font-size: 22px; color: var(--key-ink); background: linear-gradient(180deg, var(--key), var(--key-2)); box-shadow: 0 4px 0 var(--key-depth); }
-.reveal-title .rl.bn { background: linear-gradient(180deg, var(--key-bonus), var(--key-bonus-2)); color: var(--key-bonus-ink); box-shadow: 0 4px 0 var(--key-bonus-depth); }
-.reveal-title .rl { position: relative; }
 #reveal-area { overflow-x: clip; padding: 0 2px; margin: 0 -2px; }
 /* Cards share one grid cell so the stage grows with the tallest card (no overlap with the dots). */
-.reveal-stage { display: grid; align-items: start; min-height: 300px; }
+.reveal-stage { display: grid; align-items: start; min-height: 300px; margin-top: 20px; }
 .reveal-card {
   grid-area: 1 / 1; position: relative; text-align: center; overflow: hidden;
   background: linear-gradient(180deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .04));
   border: 1px solid var(--panel-line-2); border-radius: 28px; padding: 26px 20px 22px;
   box-shadow: 0 30px 60px -30px rgba(0, 0, 0, .7);
-  transition: opacity .4s var(--ease), transform .5s var(--spring);
+  transition: opacity .35s var(--ease), transform .45s var(--ease);
 }
-.reveal-card.enter { opacity: 0; transform: translateX(60px) rotate(3deg) scale(.95); }
-.reveal-card.leave { opacity: 0; transform: translateX(-60px) rotate(-3deg) scale(.95); transition-duration: .3s; }
+/* Cards change in place (rise in, sink out) so nothing pokes past the column edges and gets clipped. */
+.reveal-card.enter { opacity: 0; transform: translateY(18px) scale(.94); }
+.reveal-card.leave { opacity: 0; transform: translateY(-10px) scale(.96); transition-duration: .25s; }
 .rank-badge {
   position: absolute; top: 16px; left: 16px; display: flex; flex-direction: column; align-items: center; line-height: 1;
   font-family: var(--font-display); font-weight: 700; color: var(--muted);
@@ -575,7 +593,7 @@ input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px
 @keyframes lift { 0%, 100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0); } 40% { box-shadow: 0 0 28px rgba(74, 222, 128, .45); } }
 @keyframes hop { 40% { transform: translateY(-6px) scale(1.15); } }
 
-.dots { display: flex; justify-content: center; gap: 6px; margin: 18px 0; }
+.dots { display: flex; justify-content: center; gap: 6px; margin: 18px 0 14px; }
 .dots span { width: 8px; height: 8px; border-radius: 4px; background: var(--panel-2); transition: width .35s var(--spring), background-color .3s; }
 .dots span.on { width: 26px; background: var(--primary); }
 .dots span.gold { width: 26px; background: var(--gold); box-shadow: 0 0 10px rgba(251, 191, 36, .7); }
@@ -642,8 +660,6 @@ input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px
 }
 
 /* Leave room / host removes a player */
-.hud-right { display: flex; align-items: center; gap: 10px; }
-.hud-right .leave-btn { width: 44px; height: 44px; min-height: 44px; padding: 0; color: var(--muted); }
 .sticky-cta .leave-btn { width: auto; align-self: center; color: var(--muted); gap: 8px; }
 .leave-btn .i { width: 18px; height: 18px; }
 .kick-btn { flex: 0 0 auto; display: grid; place-items: center; width: 28px; height: 28px; min-height: 28px; padding: 0; margin-left: 2px;

@@ -617,7 +617,7 @@
   function renderGame() {
     const s = state;
     show('game');
-    $('round-label').textContent = `ROUND ${s.round} / ${s.rounds}`;
+    setHtml($('round-label'), `ROUND<b>${s.round}</b><small>/${s.rounds}</small>`);
     setHtml($('round-pips'), Array.from({ length: s.rounds }, (_, i) =>
       `<i class="${i + 1 < s.round ? 'done' : i + 1 === s.round ? 'now' : ''}"></i>`).join(''));
     renderScoreboard();
@@ -670,10 +670,6 @@
     revealTimers.forEach(clearTimeout);
     revealTimers = [];
 
-    $('reveal-title').innerHTML =
-      `ROUND ${r.round} RESULTS` + r.letters.map((l) => `<span class="rl">${showLetter(l)}</span>`).join('') +
-      (r.bonus ? `<span class="rl bn">${showLetter(r.bonus)}</span>` : '');
-    centerGlyphs($('reveal-title'));
     const stage = $('reveal-stage');
     stage.innerHTML = '';
 
@@ -763,31 +759,42 @@
   }
 
   // ---------- timer ----------
-  const RING = 175.93; // circumference of the r=28 ring
+  // The bar drains with one CSS transition per phase (smooth and cheap); the loop only updates text and colour.
+  function runBar(phase, left, total) {
+    const fill = $('timebar-fill');
+    const key = phase + ':' + state.endsAt;
+    if (fill.dataset.key === key && !reduced) return; // reduced motion: step it every tick instead
+    fill.dataset.key = key;
+    fill.style.transition = 'none';
+    fill.style.transform = `scaleX(${Math.max(0, Math.min(1, left / total))})`;
+    if (phase === 'countdown' || reduced) return;
+    void fill.offsetWidth;
+    fill.style.transition = `transform ${left}ms linear, background-color .3s`;
+    fill.style.transform = 'scaleX(0)';
+  }
   setInterval(() => {
     if (!state || !state.endsAt) return;
     const left = Math.max(0, state.endsAt - (Date.now() + clockOffset));
     const secs = Math.ceil(left / 1000);
-    const ring = $('ring');
-    const setRing = (frac) => ($('ring-fill').style.strokeDashoffset = String(RING * (1 - Math.max(0, Math.min(1, frac)))));
+    const bar = $('hud');
     if (state.phase === 'countdown') {
       const c = $('countdown');
       const txt = String(secs || 'GO');
       if (c && c.textContent !== txt) { c.textContent = txt; c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; }
       $('timer').textContent = '';
-      $('timer-label').textContent = 'Get ready…';
-      ring.className = 'ring calm';
-      setRing(1);
+      $('timer-cap').textContent = 'READY';
+      bar.className = 'hud calm';
+      runBar('countdown', 1, 1);
     } else if (state.phase === 'playing') {
       $('timer').textContent = secs;
-      $('timer-label').textContent = '';
-      ring.className = 'ring' + (secs <= 5 ? ' low' : '');
-      setRing(left / (state.phaseMs || 30000));
+      $('timer-cap').textContent = '';
+      bar.className = 'hud' + (secs <= 5 ? ' low' : '');
+      runBar('playing', left, state.phaseMs || 30000);
     } else if (state.phase === 'reveal') {
       $('timer').textContent = secs;
-      $('timer-label').textContent = (state.round >= state.rounds ? 'Final results in ' : 'Next round in ') + secs + 's';
-      ring.className = 'ring calm';
-      setRing(left / (state.phaseMs || 10000));
+      $('timer-cap').textContent = state.round >= state.rounds ? 'RESULTS' : 'NEXT';
+      bar.className = 'hud calm';
+      runBar('reveal', left, state.phaseMs || 10000);
     }
   }, 200);
 })();

@@ -72,20 +72,19 @@
   <!-- Game (countdown / playing / reveal) -->
   <section id="game" class="screen" hidden>
     <div class="game-main">
-      <div class="hud">
-        <div class="hud-round">
-          <span id="round-label" class="round-label"></span>
-          <div id="round-pips" class="pips"></div>
+      <!-- HUD: one card — leave · round + pips · timer chip, with the time bar along its bottom edge.
+           Sticky so the phone keyboard can't push it off screen. -->
+      <div class="hud" id="hud">
+        <div class="hud-row">
+          <button class="icon-btn leave-btn" title="Leave room" aria-label="Leave room"><svg class="i"><use href="#i-logout"/></svg></button>
+          <div class="hud-round">
+            <span id="round-label" class="round-label"></span>
+            <div id="round-pips" class="pips"></div>
+          </div>
+          <div class="clock" role="timer" aria-live="off"><span id="timer-cap" class="clock-cap"></span><span id="timer" class="timer"></span></div>
         </div>
-        <div class="hud-right">
-        <button class="icon-btn leave-btn" title="Leave room" aria-label="Leave room"><svg class="i"><use href="#i-logout"/></svg></button>
-        <div class="ring" id="ring">
-          <svg viewBox="0 0 64 64" aria-hidden="true"><circle class="ring-track" cx="32" cy="32" r="28"/><circle id="ring-fill" class="ring-fill" cx="32" cy="32" r="28"/></svg>
-          <span id="timer" class="timer"></span>
-        </div>
-        </div>
+        <div class="tb-track"><i id="timebar-fill"></i></div>
       </div>
-      <p id="timer-label" class="timer-label"></p>
 
       <div id="play-area">
         <div id="letters" class="letters"></div>
@@ -106,7 +105,6 @@
 
       <!-- Reveal: one card at a time — last place first, then up, then the MVP word -->
       <div id="reveal-area" hidden>
-        <h2 id="reveal-title" class="reveal-title"></h2>
         <div id="reveal-stage" class="reveal-stage"></div>
         <div id="dots" class="dots"></div>
         <button id="btn-skip" class="btn ghost small" hidden>Skip to next round<svg class="i"><use href="#i-send"/></svg></button>

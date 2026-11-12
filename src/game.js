@@ -2,7 +2,10 @@ const crypto = require('crypto');
 const config = require('./config');
 const dict = require('./dictionary');
 
-const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+// How long a disconnected host keeps the host role (page reload, brief signal loss).
+const HOST_GRACE_MS = Number(process.env.HOST_GRACE_SECONDS || 10) * 1000;
+
+const CODE_CHARS ='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 function randomCode(len = 4) {
   let s = '';
@@ -63,6 +66,16 @@ class Room {
 
   setOnline(p, online) {
     p.online = online;
+    p.offlineAt = online ? 0 : Date.now();
+    if (!online && p.id === this.hostId) {
+      // A host who reloads the page or loses signal for a moment stays host;
+      // hand it on only if they're still gone after the grace period.
+      setTimeout(() => {
+        const before = this.hostId;
+        this.fixHost();
+        if (this.hostId !== before) this.changed();
+      }, HOST_GRACE_MS + 50);
+    }
     if (!online && this.phase === 'lobby') {
       // Drop players who leave the lobby (after a short grace period for page reloads).
       setTimeout(() => {
@@ -101,6 +114,7 @@ class Room {
   fixHost() {
     const host = this.players.get(this.hostId);
     if (host && host.online) return;
+    if (host && Date.now() - host.offlineAt < HOST_GRACE_MS) return; // may be back in a moment
     const next = [...this.players.values()].find((p) => p.online);
     if (next) this.hostId = next.id;
     else if (!host) this.hostId = null;

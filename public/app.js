@@ -262,11 +262,31 @@
       if (r.error) {
         try { sessionStorage.removeItem('twf'); } catch {}
         creds = null;
+        state = null;
+        resetRoomUi();
         show('home');
         $('join-code').value = code || '';
         $('home-error').textContent = 'Disconnected, or the room has closed. Try joining again.';
       }
     };
+  }
+
+  // Drop everything tied to the room we were in (pending reveal cards, last word, cached keys),
+  // so joining again — even the same room in the same round — starts from a clean screen.
+  function resetRoomUi() {
+    revealTimers.forEach(clearTimeout);
+    revealTimers = [];
+    revealedKey = null;
+    boardKey = null;
+    focusKey = null;
+    finalShown = false;
+    lastSent = '';
+    $('word').value = '';
+    $('feedback').textContent = '';
+    $('reveal-stage').innerHTML = '';
+    $('letters').dataset.key = '';
+    $('my-words').dataset.key = '';
+    $('timebar-fill').dataset.key = '';
   }
 
   // Back to the home screen and forget this room, so we don't auto-rejoin it.
@@ -276,6 +296,7 @@
     const code = creds && creds.code;
     creds = null;
     state = null;
+    resetRoomUi();
     try {
       sessionStorage.removeItem('twf');
       if (code) localStorage.removeItem('twf-room-' + code);
@@ -341,7 +362,15 @@
   });
   $('btn-join').onclick = () => {
     if (!$('join-code').value.trim()) { $('home-error').textContent = 'Enter a room code to join.'; $('join-code').focus(); return; }
-    homeAction((name) => joinRoom(name, $('join-code').value));
+    homeAction(async (name) => {
+      const r = await joinRoom(name, $('join-code').value);
+      if (r.error === 'ไม่พบห้องนี้') {
+        // That room is gone: stop suggesting it.
+        $('home-hint').textContent = '';
+        try { localStorage.removeItem('twf-last'); } catch {}
+      }
+      return r;
+    });
   };
   $('name').addEventListener('input', () => ($('home-error').textContent = ''));
   $('name').addEventListener('keydown', (e) => {
@@ -359,9 +388,22 @@
 
   // ---------- lobby ----------
   document.querySelectorAll('.mode').forEach((b) => (b.onclick = () => action('mode', { mode: b.dataset.mode })));
-  $('btn-start').onclick = async () => { const r = await action('start'); if (r.error) toast(en(r.error)); };
-  $('btn-skip').onclick = () => action('skip');
-  $('btn-again').onclick = () => action('lobby');
+  // Host buttons: one request at a time, and say so if the server can't be reached.
+  const hostButton = (btn, type) => (btn.onclick = async () => {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    try {
+      const r = await action(type);
+      if (r.error) toast(en(r.error));
+    } catch {
+      toast('Could not reach the server.');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  hostButton($('btn-start'), 'start');
+  hostButton($('btn-skip'), 'skip');
+  hostButton($('btn-again'), 'lobby');
 
   // Themed yes/no dialog. Falls back to confirm() on very old browsers.
   function askConfirm(title, body, okLabel) {
@@ -413,6 +455,7 @@
   // ---------- playing ----------
   // ↩ button (or ↑ key): put the word just sent back in the box to fix a typo.
   let lastSent = '';
+  let focusKey = null;
   function restoreLast() {
     if (!lastSent) return;
     const input = $('word');
@@ -436,8 +479,14 @@
     input.value = '';
     highlightLetters();
     input.focus();
-    const r = await action('submit', { word });
     const fb = $('feedback');
+    let r;
+    try {
+      r = await action('submit', { word });
+    } catch {
+      r = { error: 'Could not reach the server' };
+    }
+    if (!state) return; // left the room while the word was in flight
     if (r.ok) {
       fb.className = 'feedback ok pop';
       fb.textContent = r.entry.word + (r.entry.bonus ? ` · bonus ×${state.bonusMultiplier || 1.25}` : '');
@@ -633,7 +682,12 @@
       $('word-form').querySelector('button[type=submit]').disabled = !playing;
       if (s.phase === 'countdown') { $('feedback').textContent = ''; $('word').value = ''; lastSent = ''; }
       $('btn-last').disabled = !playing || !lastSent;
-      if (playing && document.activeElement !== $('word')) $('word').focus();
+      // Focus the box once when a round starts. Not on every update: on a phone that would pop
+      // the keyboard back up each time another player scores after you closed it.
+      if (playing && focusKey !== s.code + ':' + s.round) {
+        focusKey = s.code + ':' + s.round;
+        $('word').focus();
+      }
       $('my-count').textContent = s.myWords.length;
       const pts = s.myWords.reduce((a, w) => a + w.points, 0);
       if ($('my-points').textContent !== String(pts)) {
@@ -664,6 +718,7 @@
     const r = state.result;
     if (!r) return;
     $('btn-skip').hidden = !isHost();
+    $('btn-skip').firstChild.textContent = state.round >= state.rounds ? 'Skip to final results' : 'Skip to next round';
     const key = state.code + ':' + r.round + ':' + state.round;
     if (revealedKey === key) return;
     revealedKey = key;
@@ -763,10 +818,17 @@
   function runBar(phase, left, total) {
     const fill = $('timebar-fill');
     const key = phase + ':' + state.endsAt;
-    if (fill.dataset.key === key && !reduced) return; // reduced motion: step it every tick instead
+    const want = Math.max(0, Math.min(1, left / total));
+    if (fill.dataset.key === key && !reduced) {
+      // Already draining. If it fell behind the real clock (tab was in the background, slow
+      // phone), restart it from where it should be.
+      if (phase === 'countdown') return;
+      const m = /matrix\(([-\d.e]+)/.exec(getComputedStyle(fill).transform);
+      if (!m || Math.abs(parseFloat(m[1]) - want) < 0.04) return;
+    }
     fill.dataset.key = key;
     fill.style.transition = 'none';
-    fill.style.transform = `scaleX(${Math.max(0, Math.min(1, left / total))})`;
+    fill.style.transform = `scaleX(${want})`;
     if (phase === 'countdown' || reduced) return;
     void fill.offsetWidth;
     fill.style.transition = `transform ${left}ms linear, background-color .3s`;

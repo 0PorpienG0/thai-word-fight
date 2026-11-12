@@ -10,7 +10,7 @@ const BASE = `http://localhost:${PORT}`;
 const words = dict.list;
 
 const server = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
-  env: { ...process.env, PORT, BONUS_LETTER_CHANCE: 1, ROUND_SECONDS: 2, COUNTDOWN_SECONDS: 0.3, REVEAL_SECONDS_BASE: 0.5, REVEAL_SECONDS_PER_PLAYER: 0.1 },
+  env: { ...process.env, PORT, BONUS_LETTER_CHANCE: 1, ROUND_SECONDS: 2, COUNTDOWN_SECONDS: 0.3, REVEAL_SECONDS_BASE: 0.5, REVEAL_SECONDS_PER_PLAYER: 0.1, HOST_GRACE_SECONDS: 0.6 },
   stdio: ['ignore', 'pipe', 'inherit'],
 });
 
@@ -171,6 +171,15 @@ async function main() {
   // back to lobby and play again resets
   assert.ok((await post('action', { ...host, type: 'lobby' })).ok);
   await waitFor(() => st[0].phase === 'lobby' && st[0].scoreboard.every((p) => p.total === 0));
+
+  // Host reloads the page (connection drops, comes back): still host.
+  ctrls[0].abort();
+  await wait(150);
+  assert.strictEqual(st[1].hostId, host.id, 'host kept during a short drop');
+  ctrls[0] = listen(host, (s) => (st[0] = s));
+  await wait(900);
+  assert.strictEqual(st[1].hostId, host.id, 'host kept after reconnecting');
+  console.log('host reload keeps host OK');
 
   // Kick: only the host can, the kicked player is told and can't come back with that name.
   assert.strictEqual((await post('action', { ...b, type: 'kick', target: c.id })).ok, false, 'non-host cannot kick');

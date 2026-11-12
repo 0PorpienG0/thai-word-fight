@@ -518,7 +518,7 @@
       .sort((a, b) => b.prev - a.prev || a.name.localeCompare(b.name));
     return `<span class="st-label">STANDINGS</span><div class="sub">after round ${r.round} of ${state.rounds}</div><ol class="standings">` +
       rows.map((p, i) => `<li data-id="${esc(p.id)}" data-prev="${p.prev}" data-total="${p.total}" class="${p.id === state.meId ? 'me' : ''}">
-        <span class="st-rk">${i + 1}</span>${avatar(p.name)}<span class="st-nm">${esc(p.name)}${meTag(p)}</span>
+        <span class="st-rk">${i + 1}</span>${avatar(p.name)}<span class="st-nm">${esc(p.name)}</span>
         <span class="st-gain">+${p.gain}</span><span class="st-pts">${p.prev}</span></li>`).join('') +
       '</ol>';
   }
@@ -577,6 +577,7 @@
     if (s.phase === 'countdown' || !s.letters) {
       if (!$('countdown')) $('letters').innerHTML = `<div class="countdown" id="countdown"></div>`;
       $('letters').dataset.key = '';
+      delete $('letters').dataset.n;
       $('multiplier').hidden = true;
       return;
     }
@@ -584,6 +585,7 @@
     const key = s.round + ':' + s.letters.join('') + ':' + (s.bonus || '');
     if ($('letters').dataset.key === key) return highlightLetters();
     $('letters').dataset.key = key;
+    $('letters').dataset.n = s.letters.length + (s.bonus ? 1 : 0);
     $('letters').innerHTML = s.letters
       .map((l) => `<div class="letter ${VOWELS.has(l) ? 'vowel' : ''}" data-l="${esc(l)}">${showLetter(l)}</div>`)
       .join('<span class="plus">+</span>') +
@@ -616,8 +618,8 @@
     const s = state;
     show('game');
     $('round-label').textContent = `ROUND ${s.round} / ${s.rounds}`;
-    $('round-pips').innerHTML = Array.from({ length: s.rounds }, (_, i) =>
-      `<i class="${i + 1 < s.round ? 'done' : i + 1 === s.round ? 'now' : ''}"></i>`).join('');
+    setHtml($('round-pips'), Array.from({ length: s.rounds }, (_, i) =>
+      `<i class="${i + 1 < s.round ? 'done' : i + 1 === s.round ? 'now' : ''}"></i>`).join(''));
     renderScoreboard();
 
     const revealing = s.phase === 'reveal';

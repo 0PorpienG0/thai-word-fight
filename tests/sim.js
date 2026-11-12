@@ -172,6 +172,20 @@ async function main() {
   assert.ok((await post('action', { ...host, type: 'lobby' })).ok);
   await waitFor(() => st[0].phase === 'lobby' && st[0].scoreboard.every((p) => p.total === 0));
 
+  // Kick: only the host can, the kicked player is told and can't come back with that name.
+  assert.strictEqual((await post('action', { ...b, type: 'kick', target: c.id })).ok, false, 'non-host cannot kick');
+  assert.strictEqual((await post('action', { ...host, type: 'kick', target: host.id })).ok, false, 'host cannot kick self');
+  assert.ok((await post('action', { ...host, type: 'kick', target: c.id })).ok);
+  await waitFor(() => st[2] && st[2].removed === 'kicked');
+  await waitFor(() => !st[0].scoreboard.some((p) => p.id === c.id));
+  assert.ok((await post('join', { code: host.code, name: 'ซี' })).error, 'kicked name cannot rejoin');
+  assert.strictEqual((await post('action', { ...c, type: 'submit', word: 'x' })).error, 'ไม่พบห้องหรือผู้เล่น', 'kicked token is dead');
+  // Leave: the host leaves, B becomes host.
+  assert.ok((await post('action', { ...host, type: 'leave' })).ok);
+  await waitFor(() => st[0].removed === 'left');
+  await waitFor(() => st[1].hostId === b.id && !st[1].scoreboard.some((p) => p.id === host.id));
+  console.log('kick + leave OK');
+
   ctrls.forEach((x) => x.abort());
   console.log('ALL TESTS PASSED');
 }

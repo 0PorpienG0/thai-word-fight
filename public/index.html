@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#0d0b1f">
   <title>Thai Word Fight</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='52' rx='14' fill='%23c99400'/%3E%3Crect x='4' y='2' width='56' height='48' rx='14' fill='%23ffd23f'/%3E%3Ctext x='32' y='38' font-size='34' font-weight='700' text-anchor='middle' fill='%231a1405' font-family='sans-serif'%3E%E0%B8%81%3C/text%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Noto+Sans+Thai+Looped:wght@600;700&display=swap" rel="stylesheet">
@@ -64,6 +65,7 @@
     <div class="sticky-cta">
       <button id="btn-start" class="btn primary big">Start game</button>
       <p id="lobby-wait" class="wait"><span class="dots-loader"><i></i><i></i><i></i></span>Waiting for the host to start</p>
+      <button class="btn ghost small leave-btn"><svg class="i"><use href="#i-logout"/></svg>Leave room</button>
     </div>
   </section>
 
@@ -75,12 +77,14 @@
           <span id="round-label" class="round-label"></span>
           <div id="round-pips" class="pips"></div>
         </div>
+        <div class="hud-right">
+        <button class="icon-btn leave-btn" title="Leave room" aria-label="Leave room"><svg class="i"><use href="#i-logout"/></svg></button>
         <div class="ring" id="ring">
           <svg viewBox="0 0 64 64" aria-hidden="true"><circle class="ring-track" cx="32" cy="32" r="28"/><circle id="ring-fill" class="ring-fill" cx="32" cy="32" r="28"/></svg>
           <span id="timer" class="timer"></span>
         </div>
+        </div>
       </div>
-      <div class="timebar" hidden><div id="timebar-fill"></div></div>
       <p id="timer-label" class="timer-label"></p>
 
       <div id="play-area">
@@ -128,21 +132,34 @@
     <div class="sticky-cta">
       <button id="btn-again" class="btn primary big">Back to lobby · play again</button>
       <p id="final-wait" class="wait"><span class="dots-loader"><i></i><i></i><i></i></span>Waiting for the host</p>
+      <button class="btn ghost small leave-btn"><svg class="i"><use href="#i-logout"/></svg>Leave room</button>
     </div>
   </section>
 
   <div id="toast" class="toast" role="status" hidden></div>
 
+  <!-- In-theme confirm dialog (kick / leave) -->
+  <dialog id="confirm" class="confirm" aria-labelledby="confirm-title">
+    <form method="dialog" class="confirm-box">
+      <h3 id="confirm-title"></h3>
+      <p id="confirm-body"></p>
+      <div class="confirm-actions">
+        <button value="cancel" class="btn ghost">Cancel</button>
+        <button value="ok" id="confirm-ok" class="btn danger"></button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Icons (Lucide-style strokes) -->
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <symbol id="i-share" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v13"/></symbol>
     <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
     <symbol id="i-send" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
     <symbol id="i-crown" viewBox="0 0 24 24"><path d="m2 7 5 4 5-7 5 7 5-4-2 12H4z"/></symbol>
     <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></symbol>
     <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.7V17c0 .6-.5 1-1 1.2C7.8 18.8 7 20.2 7 22"/><path d="M14 14.7V17c0 .6.5 1 1 1.2 1.2.6 2 2 2 3.8"/><path d="M18 2H6v7a6 6 0 0 0 12 0z"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
     <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></symbol>
-    <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 2.5c.7 6.3 3.2 8.8 9.5 9.5-6.3.7-8.8 3.2-9.5 9.5-.7-6.3-3.2-8.8-9.5-9.5 6.3-.7 8.8-3.2 9.5-9.5z"/></symbol>
   </svg>
   <script src="/app.js"></script>
 </body>

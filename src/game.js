@@ -25,6 +25,7 @@ class Room {
     this.lastResult = null;
     this.history = [];
     this.usedKeys = new Set();
+    this.kickedNames = new Set(); // names the host kicked; they can't re-join this room
     this.lastActivity = Date.now();
   }
 
@@ -45,6 +46,7 @@ class Room {
   join(name, token) {
     const clean = String(name).trim().slice(0, 16);
     const key = clean.toLowerCase();
+    if (this.kickedNames.has(key)) return { error: 'หัวห้องเชิญคุณออกจากห้องนี้แล้ว' };
     const existing = [...this.players.values()].find((p) => p.name.toLowerCase() === key);
     if (existing) {
       if (existing.online && token !== existing.token) return { error: 'ชื่อนี้มีคนใช้อยู่ในห้องแล้ว ลองชื่ออื่นนะ' };
@@ -71,6 +73,27 @@ class Room {
         }
       }, 30000);
     }
+    this.fixHost();
+    this.changed();
+  }
+
+  // Host removes another player. They can't come back with the same name.
+  kick(p, targetId) {
+    if (p.id !== this.hostId) return 'เฉพาะหัวห้องเตะผู้เล่นได้';
+    const target = this.players.get(targetId);
+    if (!target) return 'ไม่พบผู้เล่นนี้';
+    if (target.id === p.id) return 'เตะตัวเองไม่ได้ ใช้ปุ่มออกจากห้องแทน';
+    this.kickedNames.add(target.name.toLowerCase());
+    this.removePlayer(target.id);
+  }
+
+  // Player leaves on purpose: removed right away (score is dropped).
+  leave(p) {
+    this.removePlayer(p.id);
+  }
+
+  removePlayer(id) {
+    this.players.delete(id);
     this.fixHost();
     this.changed();
   }

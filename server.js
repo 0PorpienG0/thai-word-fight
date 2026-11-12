@@ -20,6 +20,18 @@ function broadcast(room) {
   }
 }
 
+// Tell a removed player why, then close their streams.
+function dropStreams(room, playerId, reason) {
+  const subs = streams.get(room.code);
+  const set = subs && subs.get(playerId);
+  if (!set) return;
+  subs.delete(playerId);
+  const data = `data: ${JSON.stringify({ removed: reason })}
+
+`;
+  for (const res of set) res.end(data);
+}
+
 function createRoom() {
   let code;
   do code = randomCode(); while (rooms.has(code));
@@ -96,7 +108,7 @@ function handleEvents(req, res, q) {
   req.on('close', () => {
     clearInterval(ping);
     const set = subs.get(p.id);
-    if (set) {
+    if (set && room.players.has(p.id)) {
       set.delete(res);
       if (set.size === 0) {
         subs.delete(p.id);
@@ -139,6 +151,14 @@ async function handleApi(req, res, route) {
       case 'start': err = room.start(p); break;
       case 'skip': err = room.skip(p); break;
       case 'lobby': err = room.backToLobby(p); break;
+      case 'kick':
+        err = room.kick(p, body.target);
+        if (!err) dropStreams(room, body.target, 'kicked');
+        break;
+      case 'leave':
+        room.leave(p);
+        dropStreams(room, p.id, 'left');
+        break;
       default: err = 'ไม่รู้จักคำสั่ง';
     }
     return send(res, 200, err ? { ok: false, error: err } : { ok: true });

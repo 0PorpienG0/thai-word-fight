@@ -14,12 +14,58 @@
 
   // ---------- helpers ----------
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  // Above/below vowels sit on an invisible base and are shifted to the middle (no dotted circle). Returns HTML.
+  // A puzzle letter on a tile. Above/below vowels sit on an invisible space (no dotted circle).
+  // centerGlyphs() then draws each glyph on a canvas, crops it to its exact ink and shows it as a
+  // currentColor mask in the middle of the tile — so ะ, ิ, ุ, ป… are all optically centred
+  // (text layout alone puts lone vowel marks off-centre, differently per font).
   const showLetter = (l) => {
-    if (ABOVE.has(l)) return `<span class="mark above"> ${l}</span>`;
-    if (BELOW.has(l)) return `<span class="mark below"> ${l}</span>`;
-    return esc(l);
+    if (ABOVE.has(l)) return `<span class="glyph mark above" role="img" aria-label="${l}"> ${l}</span>`;
+    if (BELOW.has(l)) return `<span class="glyph mark below" role="img" aria-label="${l}"> ${l}</span>`;
+    return `<span class="glyph">${esc(l)}</span>`;
   };
+  const glyphCache = new Map();
+  async function glyphMask(font, px, text) {
+    const key = font + '|' + text;
+    if (glyphCache.has(key)) return glyphCache.get(key);
+    if (document.fonts) await document.fonts.load(font, text).catch(() => {});
+    const dpr = 2;
+    const S = Math.ceil(px * 3);
+    const c = document.createElement('canvas');
+    c.width = c.height = S * dpr;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.scale(dpr, dpr);
+    x.font = font;
+    x.fillText(text, px * 0.8, px * 1.9);
+    const d = x.getImageData(0, 0, c.width, c.height).data;
+    let t = c.height, b = -1, l = c.width, r = -1;
+    for (let y = 0; y < c.height; y++) for (let i = 0; i < c.width; i++) {
+      if (d[(y * c.width + i) * 4 + 3] > 8) { if (y < t) t = y; if (y > b) b = y; if (i < l) l = i; if (i > r) r = i; }
+    }
+    if (b < 0) return null;
+    const w = r - l + 1, h = b - t + 1;
+    const out = document.createElement('canvas');
+    out.width = w; out.height = h;
+    out.getContext('2d').drawImage(c, l, t, w, h, 0, 0, w, h);
+    const res = { url: out.toDataURL(), w: w / dpr, h: h / dpr };
+    glyphCache.set(key, res);
+    return res;
+  }
+  function centerGlyphs(root = document) {
+    root.querySelectorAll('.glyph').forEach(async (el) => {
+      const cs = getComputedStyle(el);
+      const font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      if (el.dataset.font === font) return;
+      const m = await glyphMask(font, parseFloat(cs.fontSize), el.textContent);
+      if (!m) return;
+      el.dataset.font = font;
+      el.style.width = m.w + 'px';
+      el.style.height = m.h + 'px';
+      el.style.setProperty('--glyph', `url(${m.url})`);
+      el.classList.add('ready');
+    });
+  }
+  if (document.fonts) document.fonts.addEventListener('loadingdone', () => { glyphCache.clear(); document.querySelectorAll('.glyph').forEach((g) => delete g.dataset.font); centerGlyphs(); });
+  addEventListener('resize', () => { clearTimeout(centerGlyphs.t); centerGlyphs.t = setTimeout(() => centerGlyphs(), 150); });
 
   // The server speaks Thai; the UI is English. Unknown messages pass through unchanged.
   const ERRORS = {
@@ -39,6 +85,10 @@
     'ใส่ชื่อก่อน': 'Enter your name first.',
     'ไม่พบห้องนี้': 'Room not found.',
     'ไม่รู้จักคำสั่ง': 'Unknown action.',
+    'หัวห้องเชิญคุณออกจากห้องนี้แล้ว': 'The host removed you from this room.',
+    'เฉพาะหัวห้องเตะผู้เล่นได้': 'Only the host can remove players.',
+    'ไม่พบผู้เล่นนี้': 'That player is no longer here.',
+    'เตะตัวเองไม่ได้ ใช้ปุ่มออกจากห้องแทน': 'Use Leave room to leave.',
   };
   const en = (msg) => {
     if (!msg) return 'Something went wrong';
@@ -60,9 +110,22 @@
   // Word rarity is shown by colour only: t0 common → t3 rarest.
   const tier = (w) => 't' + Math.max(0, Math.min(3, Math.round((w.rarity || 0) / 10)));
   const chip = (w, extra = '', cls = '') =>
-    `<li class="${tier(w)} ${w.bonus ? 'bonus' : ''} ${cls}">${w.bonus ? STAR : ''}${esc(w.word)}<b>+${w.points}</b>${extra}</li>`;
+    `<li class="${tier(w)} ${w.bonus ? 'bonus' : ''} ${cls}">${w.bonus ? STAR : ''}<span class="wd">${esc(w.word)}</span><b>+${w.points}</b>${extra}</li>`;
+  // Big showcase words (MVP) shrink with length so long phrases stay on 1-3 lines.
+  const fitWord = (word, max) => {
+    const len = [...String(word).replace(/\p{M}/gu, '')].length;
+    return `font-size:${Math.round(Math.max(22, Math.min(max, (max * 10) / Math.max(1, len))))}px`;
+  };
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const ordinal = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+
+  // Only touch the DOM when the markup changed, so entry animations don't replay on every server update.
+  function setHtml(el, html) {
+    if (el._html === html) return false;
+    el._html = html;
+    el.innerHTML = html;
+    return true;
+  }
 
   function toast(msg) {
     const t = $('toast');
@@ -173,6 +236,7 @@
 
   function show(screen) {
     for (const s of ['home', 'lobby', 'game', 'final']) $(s).hidden = s !== screen;
+    document.title = screen !== 'home' && state ? `${state.code} · Thai Word Fight` : 'Thai Word Fight';
   }
 
   // ---------- connection ----------
@@ -182,6 +246,7 @@
     es = new EventSource('/events?' + q);
     es.onmessage = (e) => {
       const s = JSON.parse(e.data);
+      if (s.removed) return exitRoom(s.removed === 'kicked' ? 'The host removed you from the room.' : '');
       clockOffset = s.serverNow - Date.now();
       state = s;
       render();
@@ -202,6 +267,25 @@
         $('home-error').textContent = 'Disconnected, or the room has closed. Try joining again.';
       }
     };
+  }
+
+  // Back to the home screen and forget this room, so we don't auto-rejoin it.
+  function exitRoom(message) {
+    if (es) es.close();
+    es = null;
+    const code = creds && creds.code;
+    creds = null;
+    state = null;
+    try {
+      sessionStorage.removeItem('twf');
+      if (code) localStorage.removeItem('twf-room-' + code);
+      if (localStorage.getItem('twf-last') === code) localStorage.removeItem('twf-last');
+    } catch {}
+    show('home');
+    $('join-code').value = '';
+    $('home-hint').textContent = '';
+    $('home-error').textContent = message || '';
+    if (!message) toast('You left the room.');
   }
 
   // Phones pause pages in the background: reconnect as soon as we're visible / online again.
@@ -233,26 +317,86 @@
     return n;
   }
 
-  $('btn-create').onclick = async () => {
+  // One request at a time from the home screen (no double rooms from a double tap).
+  async function homeAction(run) {
     const name = getName();
     if (!name) return;
+    const btns = [$('btn-create'), $('btn-join')];
+    if (btns.some((b) => b.disabled)) return;
+    $('home-error').textContent = '';
+    btns.forEach((b) => (b.disabled = true));
+    try {
+      const r = await run(name);
+      if (r && r.error) $('home-error').textContent = en(r.error);
+    } catch {
+      $('home-error').textContent = 'Could not reach the server. Check your connection.';
+    } finally {
+      btns.forEach((b) => (b.disabled = false));
+    }
+  }
+  $('btn-create').onclick = () => homeAction(async (name) => {
     const r = await post('create', { name });
-    if (r.error) return ($('home-error').textContent = en(r.error));
-    saveCreds(r);
-    connect();
+    if (!r.error) { saveCreds(r); connect(); }
+    return r;
+  });
+  $('btn-join').onclick = () => {
+    if (!$('join-code').value.trim()) { $('home-error').textContent = 'Enter a room code to join.'; $('join-code').focus(); return; }
+    homeAction((name) => joinRoom(name, $('join-code').value));
   };
-  $('btn-join').onclick = async () => {
-    const name = getName();
-    if (!name) return;
-    const r = await joinRoom(name, $('join-code').value);
-    if (r.error) $('home-error').textContent = en(r.error);
-  };
+  $('name').addEventListener('input', () => ($('home-error').textContent = ''));
+  $('name').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    e.preventDefault();
+    $('join-code').value.trim() ? $('join-code').focus() : $('btn-create').click();
+  });
+  $('join-code').addEventListener('input', () => {
+    $('join-code').value = $('join-code').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    $('home-error').textContent = '';
+  });
+  $('join-code').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('btn-join').click(); }
+  });
 
   // ---------- lobby ----------
   document.querySelectorAll('.mode').forEach((b) => (b.onclick = () => action('mode', { mode: b.dataset.mode })));
   $('btn-start').onclick = async () => { const r = await action('start'); if (r.error) toast(en(r.error)); };
   $('btn-skip').onclick = () => action('skip');
   $('btn-again').onclick = () => action('lobby');
+
+  // Themed yes/no dialog. Falls back to confirm() on very old browsers.
+  function askConfirm(title, body, okLabel) {
+    const d = $('confirm');
+    if (!d.showModal) return Promise.resolve(confirm(title + ' ' + body));
+    $('confirm-title').textContent = title;
+    $('confirm-body').textContent = body;
+    $('confirm-ok').textContent = okLabel;
+    d.returnValue = '';
+    d.showModal();
+    return new Promise((res) => d.addEventListener('close', () => res(d.returnValue === 'ok'), { once: true }));
+  }
+  // Tap outside the box = cancel.
+  $('confirm').addEventListener('click', (e) => { if (e.target === $('confirm')) $('confirm').close('cancel'); });
+
+  // Leave the room (anyone) and remove a player (host only, × on their tile).
+  document.querySelectorAll('.leave-btn').forEach((b) => (b.onclick = async () => {
+    if (!creds) return;
+    const playing = state && state.phase !== 'lobby' && state.phase !== 'final';
+    if (playing && !(await askConfirm('Leave the room?', 'Your score in this game will be lost.', 'Leave'))) return;
+    await action('leave').catch(() => {});
+    exitRoom('');
+  }));
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-kick]');
+    if (!b || !isHost()) return;
+    const p = state.scoreboard.find((x) => x.id === b.dataset.kick);
+    if (!p || !(await askConfirm(`Remove ${p.name}?`, "They'll be sent back to the home screen and can't rejoin this room with the same name.", 'Remove'))) return;
+    if (!isHost()) return;
+    const r = await action('kick', { target: p.id });
+    if (r.error) toast(en(r.error));
+    else toast(`${p.name} was removed.`);
+  });
+  const kickBtn = (p) => (isHost() && p.id !== state.meId
+    ? `<button class="kick-btn" data-kick="${esc(p.id)}" title="Remove ${esc(p.name)}" aria-label="Remove ${esc(p.name)}">${icon('x')}</button>` : '');
 
   // ---------- playing ----------
   // ↩ button (or ↑ key): put the word just sent back in the box to fix a typo.
@@ -312,9 +456,11 @@
     }
     finalShown = false;
     $('lobby-count').textContent = state.scoreboard.length;
-    $('lobby-players').innerHTML = state.scoreboard
-      .map((p) => `<li class="${p.online ? '' : 'offline'} ${p.id === state.meId ? 'me' : ''}">${avatar(p.name)}<span class="name">${esc(p.name)}</span>${p.host ? `<span class="host-ico" title="Host">${icon('crown')}</span>` : ''}</li>`)
-      .join('');
+    const seen = renderLobby.seen || (renderLobby.seen = new Set());
+    setHtml($('lobby-players'), state.scoreboard
+      .map((p) => `<li class="${p.online ? '' : 'offline'} ${p.id === state.meId ? 'me' : ''} ${seen.has(p.id) ? '' : 'new'}">${avatar(p.name)}<span class="name">${esc(p.name)}</span>${p.host ? `<span class="host-ico" title="Host">${icon('crown')}</span>` : ''}${kickBtn(p)}</li>`)
+      .join(''));
+    state.scoreboard.forEach((p) => seen.add(p.id));
     document.querySelectorAll('.mode').forEach((b) => {
       b.classList.toggle('active', b.dataset.mode === state.mode);
       b.setAttribute('aria-checked', b.dataset.mode === state.mode);
@@ -326,7 +472,7 @@
   }
 
   // During the reveal the leaderboard keeps the totals from before this round;
-  // once the MVP card shows, it switches to the new totals with a rank-shuffle animation.
+  // it switches to the new totals (no animation) once the standings card has played.
   let boardKey = null;
   let boardFinal = false;
   function boardRows() {
@@ -342,12 +488,12 @@
   }
 
   function renderScoreboard() {
-    $('scoreboard').innerHTML = boardRows()
+    setHtml($('scoreboard'), boardRows()
       .map((p, i) => {
         const cnt = state.phase === 'playing' ? `<span class="cnt">${p.count}</span>` : '';
-        return `<li data-id="${esc(p.id)}" data-rank="${i + 1}" data-total="${p.total}" class="${p.id === state.meId ? 'me' : ''} ${p.online ? '' : 'offline'}"><span class="rk">${i + 1}</span>${avatar(p.name)}<span class="nm">${esc(p.name)}</span>${cnt}<span class="pts">${p.total}</span></li>`;
+        return `<li data-id="${esc(p.id)}" data-rank="${i + 1}" data-total="${p.total}" class="${p.id === state.meId ? 'me' : ''} ${p.online ? '' : 'offline'}"><span class="rk">${i + 1}</span>${avatar(p.name)}<span class="nm">${esc(p.name)}</span>${cnt}<span class="pts">${p.total}</span>${kickBtn(p)}</li>`;
       })
-      .join('');
+      .join(''));
   }
 
   // Standings card (shown after the MVP card): starts in the old order with the old totals,
@@ -432,9 +578,10 @@
       (s.bonus
         ? `<span class="plus">+</span><div class="letter bonus" data-l="${esc(s.bonus)}">${showLetter(s.bonus)}<span class="bonus-tag">BONUS</span></div>`
         : '');
+    centerGlyphs($('letters'));
     const banner = $('multiplier');
     if (s.bonus) {
-      banner.innerHTML = `${icon('star', 'fill')}<span>Bonus round! Also use the gold letter for ×${s.bonusMultiplier} (optional)</span>`;
+      banner.innerHTML = `${icon('star', 'fill')}<span>Bonus round · add the gold letter for ×${s.bonusMultiplier}</span>`;
       banner.hidden = false;
     } else {
       banner.innerHTML = `${icon('zap', 'fill')}<span>3-letter round · points ×${s.multiplier}</span>`;
@@ -492,7 +639,7 @@
 
   function wordChips(words) {
     if (!words.length) return '<span class="no-words">No words this round</span>';
-    // Words nobody else wrote get a corner badge (✦ +10) that pops in after the chips appear.
+    // Words nobody else wrote get a white "+10" corner badge that pops in after the chips appear.
     return '<ul class="chips">' + words.map((w, i) =>
       chip(w, w.unique ? `<span class="uq" style="animation-delay:${(0.5 + Math.min(i, 8) * 0.07).toFixed(2)}s">+${w.uniqueBonus}</span>` : '', w.unique ? 'uniq' : '')
     ).join('') + '</ul>';
@@ -512,6 +659,7 @@
     $('reveal-title').innerHTML =
       `ROUND ${r.round} RESULTS` + r.letters.map((l) => `<span class="rl">${showLetter(l)}</span>`).join('') +
       (r.bonus ? `<span class="rl bn">${showLetter(r.bonus)}</span>` : '');
+    centerGlyphs($('reveal-title'));
     const stage = $('reveal-stage');
     stage.innerHTML = '';
 
@@ -530,7 +678,7 @@
     cards.push({
       cls: 'mvp-card',
       html: r.mvp
-        ? `<div class="rays"></div><div class="mvp-trophy">${icon('trophy')}</div><span class="mvp-label">MVP WORD OF THE ROUND</span><div class="w">${esc(r.mvp.word)}</div>
+        ? `<div class="rays"></div><div class="mvp-trophy">${icon('trophy')}</div><span class="mvp-label">MVP WORD OF THE ROUND</span><div class="w" style="${fitWord(r.mvp.word, 46)}">${esc(r.mvp.word)}</div>
            <div class="mvp-meta">${avatar(r.mvp.playerName)}<span>${esc(r.mvp.playerName)}</span><span class="mvp-pts">${r.mvp.points} pts</span></div>
            <span class="mvp-bonus">MVP BONUS +${r.mvp.bonus}</span>`
         : `<div class="mvp-trophy">${icon('trophy')}</div><span class="mvp-label">NO MVP</span><div class="sub" style="margin-top:8px">Nobody sent a word this round</div>`,
@@ -579,21 +727,22 @@
   function renderFinal() {
     show('final');
     revealTimers.forEach(clearTimeout);
+    revealTimers = [];
     const sb = state.scoreboard;
     const order = [1, 0, 2].filter((i) => sb[i]); // 2nd, 1st, 3rd
     const heights = { 0: 150, 1: 112, 2: 84 };
-    $('podium').innerHTML = order
+    setHtml($('podium'), order
       .map((i) => `<li class="p${i + 1}">
         <div class="who">${i === 0 ? `<span class="crown">${icon('crown')}</span>` : ''}${avatar(sb[i].name, 'lg')}<span class="pn">${esc(sb[i].name)}</span></div>
         <div class="block" style="height:${heights[i]}px"><span class="place">${i + 1}</span><span class="pp">${sb[i].total}</span></div></li>`)
-      .join('');
+      .join(''));
     const m = state.gameMvp;
-    $('game-mvp').innerHTML = m
-      ? `<span class="mvp-label">${icon('trophy')}MVP WORD OF THE GAME</span><div class="w">${esc(m.word)}</div><div class="mvp-meta">${avatar(m.playerName)}<span>${esc(m.playerName)}</span><span class="muted">Round ${m.round}</span><span class="mvp-pts">${m.points} pts</span></div>`
-      : '<span class="muted">No MVP word this game</span>';
-    $('final-list').innerHTML = sb
+    setHtml($('game-mvp'), m
+      ? `<span class="mvp-label">${icon('trophy')}MVP WORD OF THE GAME</span><div class="w" style="${fitWord(m.word, 40)}">${esc(m.word)}</div><div class="mvp-meta">${avatar(m.playerName)}<span>${esc(m.playerName)}</span><span class="muted">Round ${m.round}</span><span class="mvp-pts">${m.points} pts</span></div>`
+      : '<span class="muted">No MVP word this game</span>');
+    setHtml($('final-list'), sb
       .map((p, i) => `<li class="${p.id === state.meId ? 'me' : ''}"><span class="rk">${i + 1}</span><span class="nm">${avatar(p.name)}${esc(p.name)}${meTag(p)}</span><span class="pts">${p.total}</span></li>`)
-      .join('');
+      .join(''));
     $('btn-again').hidden = !isHost();
     $('final-wait').hidden = isHost();
     if (!finalShown) { finalShown = true; setTimeout(confetti, 700); }

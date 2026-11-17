@@ -174,7 +174,7 @@ class Room {
   endRound() {
     this.lastResult = this.scoreRound();
     this.history.push(this.lastResult);
-    const n = this.lastResult.players.length;
+    const n = Math.min(config.REVEAL_PLAYER_CARDS, this.lastResult.players.length); // player cards shown
     const secs = Math.min(
       config.REVEAL_SECONDS_MAX,
       config.REVEAL_SECONDS_BASE + config.REVEAL_SECONDS_PER_PLAYER * n

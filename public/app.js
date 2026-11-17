@@ -728,9 +728,11 @@
     const stage = $('reveal-stage');
     stage.innerHTML = '';
 
-    // Cards: players from last place up (rank written on each), then the MVP card.
+    // Cards: the round's top 5 players from 5th up (rank written on each), then the MVP card.
+    // Players arrive lowest score first, so the last 5 are the best (matches REVEAL_PLAYER_CARDS on the server).
     const n = r.players.length;
-    const cards = r.players.map((p, i) => ({
+    const first = Math.max(0, n - 5);
+    const cards = r.players.slice(first).map((p, j) => ({ p, i: first + j })).map(({ p, i }) => ({
       cls: '',
       html: `
         <div class="rank-badge ${n - i === 1 ? 'first' : ''}"><b>${ordinal(n - i)}</b><small>THIS ROUND</small></div>

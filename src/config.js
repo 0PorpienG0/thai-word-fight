@@ -11,6 +11,8 @@ module.exports = {
   REVEAL_SECONDS_BASE: num('REVEAL_SECONDS_BASE', 4.5),
   REVEAL_SECONDS_PER_PLAYER: num('REVEAL_SECONDS_PER_PLAYER', 3.5),
   REVEAL_SECONDS_MAX: num('REVEAL_SECONDS_MAX', 45),
+  // The reveal shows a player card for at most this many players (the round's top 5).
+  REVEAL_PLAYER_CARDS: 5,
 
   // How many letters per round: rounds 1-3 always 2, rounds 4-5 randomly 2 or 3.
   lettersForRound(round) {

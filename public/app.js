@@ -666,9 +666,10 @@
   }
 
   function renderScoreboard() {
+    $('sb-room-code').textContent = state.code || '';
     setHtml($('scoreboard'), boardRows()
       .map((p, i) => {
-        const cnt = state.phase === 'playing' ? `<span class="cnt">${p.count}</span>` : '';
+        const cnt = ['countdown', 'playing', 'reveal'].includes(state.phase) ? `<span class="cnt">${p.count}</span>` : '';
         return `<li data-id="${esc(p.id)}" data-rank="${i + 1}" data-total="${p.total}" class="${p.id === state.meId ? 'me' : ''} ${p.online ? '' : 'offline'}"><span class="rk">${i + 1}</span>${avatar(p.name)}<span class="nm">${esc(p.name)}</span>${cnt}<span class="pts">${p.total}</span>${kickBtn(p)}</li>`;
       })
       .join(''));
@@ -836,9 +837,10 @@
 
   function wordChips(words, bestMode) {
     if (!words.length) return '<span class="no-words">No words this round</span>';
-    if (bestMode) return '<ul class="chips">' + words.map((w) => chip(w, '', w.best ? 'best' : 'off')).join('') + '</ul>';
+    const ul = `<ul class="chips${words.length > 20 ? ' dense' : ''}">`;
+    if (bestMode) return ul + words.map((w) => chip(w, '', w.best ? 'best' : 'off')).join('') + '</ul>';
     // Words nobody else wrote get a white "+10" corner badge that pops in after the chips appear.
-    return '<ul class="chips">' + words.map((w, i) =>
+    return ul + words.map((w, i) =>
       chip(w, w.unique ? `<span class="uq" style="animation-delay:${(0.5 + Math.min(i, 8) * 0.07).toFixed(2)}s">+${w.uniqueBonus}</span>` : '', w.unique ? 'uniq' : '')
     ).join('') + '</ul>';
   }

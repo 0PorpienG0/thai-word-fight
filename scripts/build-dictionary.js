@@ -11,9 +11,9 @@
 //     wiktionary_g2p.tsv    PyThaiNLP lexicon-thai G2P       https://github.com/PyThaiNLP/lexicon-thai (G2P/)                       CC-BY-4.0
 //     volubilis.txt         VOLUBILIS headwords              PyPI thaiphon-data-volubilis (lexicon.db, column thai_word)            CC-BY-SA-4.0
 //     synonym.csv           PyThaiNLP thai-synonym           https://github.com/PyThaiNLP/thai-synonym                              CC0
-//     kaikki_en.tsv         English Wiktionary, Thai words   word<TAB>pos from https://kaikki.org/dictionary/Thai/                  CC-BY-SA-4.0
-//     kaikki_th.tsv         Thai Wiktionary, Thai words      word<TAB>pos from https://kaikki.org/thwiktionary/ (lang_code th)      CC-BY-SA-4.0
-//     wiki_titles.txt       Thai Wikipedia article titles    main namespace, no redirects, from thwiki-latest-page.sql.gz           CC-BY-SA-4.0
+//     kaikki_en.tsv         English Wiktionary, Thai words   made by scripts/extract-sources.js (word, pos, bad flag)               CC-BY-SA-4.0
+//     kaikki_th.tsv         Thai Wiktionary, Thai words      made by scripts/extract-sources.js (word, pos, bad flag)               CC-BY-SA-4.0
+//     wiki_titles.txt       Thai Wikipedia article titles    made by scripts/extract-sources.js                                     CC-BY-SA-4.0
 //   Frequency lists
 //     tnc_freq.txt          Thai National Corpus             PyThaiNLP corpus                                                       CC0
 //     ttc_freq.txt          Thai Textbook Corpus             PyThaiNLP corpus                                                       CC0
@@ -55,12 +55,32 @@ const read = (f) => fs.readFileSync(path.join(RAW, f), 'utf8').split(/\r?\n/);
 const clean = (s) => normalize(s.trim());
 const LEAD = 'เ-ไ'; // เ แ โ ใ ไ
 const MARK = 'ัิ-ู็-๎'; // above/below vowels, tone marks, ็ ์ ํ
-// Throws out broken entries: marks with nothing to sit on, a leading vowel with no consonant after it,
-// words cut off mid-syllable, Pali/Sanskrit romanised forms with phinthu (ฺ), and repeat marks (ๆ).
-const BROKEN = new RegExp(
-  `^[${MARK}ะาำๅ]|[${LEAD}][${LEAD}${MARK}ะาำ]|[${LEAD}ั]$|[่-๋][่-๋]|[ฺๆ]`
-);
+const VOWEL_MARK = 'ัิ-ู็'; // above/below vowels and ็
+const TONE = '่-๋';
+// Throws out entries that break Thai spelling rules:
+const BROKEN = new RegExp([
+  `^[${MARK}ะาำๅ]`, // starts with a mark or a following vowel
+  `^.์`, // ์ on the first letter (ช์อง)
+  `[${LEAD}][${LEAD}${MARK}ะาำ]`, // leading vowel with no consonant after it
+  `[${LEAD}ั]$`, // cut off mid-syllable
+  `ั[ะาำเ-ไ${VOWEL_MARK}]`, // ั followed by a vowel (น้ำหนัา, ได้จังหวัะ)
+  `[${TONE}][${TONE}]`, // two tone marks
+  `[${VOWEL_MARK}][${VOWEL_MARK}]`, // two vowels on one letter (อาวุูธ, เหมืิอน)
+  `[${TONE}์][${VOWEL_MARK}]`, // tone mark typed before the vowel (ท่ี่)
+  `็[${TONE}]|[${TONE}]็`, // ็ with a tone mark (เด็๋ก)
+  `[ะาำเ-ไๅ][${TONE}์${VOWEL_MARK}]`, // a mark on a vowel letter (พะ่, รักษาู)
+  `[ฺๆฃฅ]`, // phinthu (romanised Pali), repeat mark, and the obsolete letters ฃ ฅ
+].join('|'));
 const ok = (w) => THAI_ONLY.test(w) && !BROKEN.test(w) && wordLength(w) >= MIN_LEN;
+
+// Known misspellings and obsolete spellings:
+//  - data/blocklist.txt: typos checked by hand (ห้วใจ, โอกาศ, ทรมาณ …), one per line, # for comments.
+//  - Wiktionary entries flagged "bad" by scripts/extract-sources.js (มาตราฐาน, เฃียน, เกมส์ …), unless the word
+//    also has a real entry in either Wiktionary (คับ "tight" stays though it is also a misspelling of ครับ).
+const blocked = new Set(
+  fs.readFileSync(path.join(__dirname, '..', 'data', 'blocklist.txt'), 'utf8').split(/\r?\n/)
+    .map((l) => l.replace(/#.*/, '').trim()).filter(Boolean).map((w) => normalize(w)),
+);
 
 // ---------- words ----------
 const sources = {
@@ -70,7 +90,7 @@ const sources = {
   wiktionary: [
     ...read('thai_dict.csv').slice(1).map((l) => l.slice(0, l.indexOf(','))),
     ...read('wiktionary_g2p.tsv').map((l) => l.split('\t')[0]),
-    ...read('kaikki_en.tsv').map((l) => l.split('\t')[0]),
+    ...read('kaikki_en.tsv').map((l) => l.split('\t')).filter((c) => c[2] !== 'bad').map((c) => c[0]),
   ],
   volubilis: read('volubilis.txt'),
   synonym: read('synonym.csv').slice(1).flatMap((l) => {
@@ -113,7 +133,7 @@ function attested(prefix, base) {
 const derivedPrefix = (w) => PREFIXES.find((p) => w.startsWith(p) && w.length > p.length);
 
 // Thai Wiktionary: its many การ/ความ entries must pass the word-pair check like derived words.
-const thWikt = read('kaikki_th.tsv').map((l) => clean(l.split('\t')[0]));
+const thWikt = read('kaikki_th.tsv').map((l) => l.split('\t')).filter((c) => c[2] !== 'bad').map((c) => clean(c[0]));
 addAll('thai wiktionary', thWikt.filter((w) => {
   const p = derivedPrefix(w);
   return words.has(w) || !p || attested(p, w.slice(p.length));
@@ -148,6 +168,24 @@ addAll('derived', derived);
 const LIST_PAGE = /^(รายชื่อ|รายนาม|รายพระนาม)/;
 const WIKI_MAX_LENGTH = 15;
 addAll('wikipedia', read('wiki_titles.txt').filter((t) => !LIST_PAGE.test(t) && wordLength(clean(t)) <= WIKI_MAX_LENGTH), false);
+
+// Remove known misspellings and obsolete spellings (see `blocked` above).
+const wiktBad = new Set();
+const wiktGood = new Set();
+for (const f of ['kaikki_en.tsv', 'kaikki_th.tsv']) for (const l of read(f)) {
+  const [w, , flag] = l.split('\t');
+  (flag === 'bad' ? wiktBad : wiktGood).add(clean(w));
+}
+let removed = 0;
+for (const w of [...words.keys()]) {
+  const misspelt = wiktBad.has(w) && !wiktGood.has(w);
+  if (blocked.has(w) || misspelt) {
+    words.delete(w);
+    core.delete(w);
+    removed++;
+  }
+}
+console.log(`removed ${removed} misspellings (${blocked.size} in blocklist.txt)`);
 console.log(`merged: ${words.size} words, ${core.size} core`);
 
 // ---------- frequencies ----------

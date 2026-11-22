@@ -6,14 +6,19 @@ const DATA_DIR = path.join(__dirname, '..', 'data');
 
 const { wordLength, normalize } = require('./thai');
 
-// data/words.tsv is built by scripts/build-dictionary.js: word<TAB>rarity level (0 common … 3 very rare).
+// data/words.tsv is built by scripts/build-dictionary.js: word<TAB>rarity level (0 common … 3 very rare)<TAB>core (1/0).
+// Core words come from real dictionaries; the rest (mostly Wikipedia names) are accepted answers
+// but never shape a puzzle: letters, answer counts and uncommon letters all come from core words.
 function load() {
   const level = new Map();
+  const core = [];
   for (const line of fs.readFileSync(path.join(DATA_DIR, 'words.tsv'), 'utf8').split(/\r?\n/)) {
-    const [w, lv] = line.split('\t');
-    if (w && wordLength(w) >= config.MIN_WORD_LENGTH) level.set(w, Number(lv) || 0);
+    const [w, lv, isCore] = line.split('\t');
+    if (!w || wordLength(w) < config.MIN_WORD_LENGTH) continue;
+    level.set(w, Number(lv) || 0);
+    if (isCore !== '0') core.push(w);
   }
-  return { set: level, list: [...level.keys()], level };
+  return { set: level, list: [...level.keys()], level, core, coreSet: new Set(core) };
 }
 
 const dict = load();
@@ -49,15 +54,15 @@ const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
 // Words holding each game letter (an index, so counting a puzzle's answers only scans its rarest letter's words).
 const WORDS_WITH = new Map(Object.values(POOLS).flatMap((set) => [...set].map((c) => [c, []])));
-for (const w of dict.list) for (const c of new Set(w)) if (WORDS_WITH.has(c)) WORDS_WITH.get(c).push(w);
+for (const w of dict.core) for (const c of new Set(w)) if (WORDS_WITH.has(c)) WORDS_WITH.get(c).push(w);
 const wordsWith = (letters) => letters.reduce((best, l) => {
-  const ws = WORDS_WITH.get(l) || dict.list.filter((w) => w.includes(l));
+  const ws = WORDS_WITH.get(l) || dict.core.filter((w) => w.includes(l));
   return !best || ws.length < best.length ? ws : best;
-}, null) || dict.list;
+}, null) || dict.core;
 
-// How many words use each game letter. A letter in fewer than UNCOMMON_BELOW words is "uncommon".
+// How many core words use each game letter (weights the uncommon-letter draw). Uncommon letters: config.UNCOMMON_LETTERS.
 const LETTER_WORDS = new Map([...WORDS_WITH].map(([c, ws]) => [c, ws.length]));
-const UNCOMMON = new Set([...LETTER_WORDS].filter(([, n]) => n < config.UNCOMMON_BELOW).map(([c]) => c));
+const UNCOMMON = new Set([...config.UNCOMMON_LETTERS].filter((c) => LETTER_WORDS.has(c)));
 const isUncommon = (c) => UNCOMMON.has(c);
 const letterWeight = (c) => (config.LETTER_WEIGHT && config.LETTER_WEIGHT[c]) ?? 1;
 // Pick one of the fitting letters; a down-weighted letter (LETTER_WEIGHT) is often swapped for another one.
@@ -157,7 +162,7 @@ function makePuzzle(count, types = ['consonant'], avoidKeys = new Set(), difficu
       rareSlot = slots.indexOf(rareType);
       if (rareSlot < 0) slots[(rareSlot = 1 + Math.floor(Math.random() * (count - 1)))] = rareType;
     }
-    const source = rare ? WORDS_WITH.get(rare) : dict.list;
+    const source = rare ? WORDS_WITH.get(rare) : dict.core;
     for (let tries = 0; tries < 500; tries++) {
       const chars = [...new Set(pick(source))];
       const letters = [];
@@ -185,5 +190,5 @@ function makePuzzle(count, types = ['consonant'], avoidKeys = new Set(), difficu
 
 module.exports = {
   normalize, has, scoreWord, containsAll, makePuzzle, exampleAnswer, isEveryday, typeOf, isUncommon, wordLength,
-  uncommonLetters: [...UNCOMMON], size: dict.set.size, list: dict.list,
+  uncommonLetters: [...UNCOMMON], size: dict.set.size, list: dict.list, core: dict.core,
 };

@@ -1,28 +1,40 @@
-// Builds data/words.tsv (word<TAB>rarity level 0-3) from several open Thai word lists and frequency lists.
+// Builds data/words.tsv (word<TAB>rarity level 0-3<TAB>core flag 1/0) from open Thai word lists and frequency lists.
 //
 // Usage: node scripts/build-dictionary.js <raw-dir>
 //
 // <raw-dir> must contain (file names as below):
 //   Word lists
-//     words_th.txt          PyThaiNLP thai words           https://github.com/PyThaiNLP/pythainlp (pythainlp/corpus/words_th.txt)   Apache-2.0
-//     th_TH.dic             LibreOffice Thai dictionary     https://github.com/LibreOffice/dictionaries (th_TH/th_TH.dic)          LGPL
-//     libthai/*.txt         libthai tdict-*.txt             https://github.com/tlwg/libthai (data/)                                LGPL-2.1
-//     thai_dict_words.txt   PyThaiNLP thai_dict (Wiktionary) first column of thai_dictionary.csv                                   CC-BY-SA-4.0
-//     wiktionary_g2p.tsv    PyThaiNLP lexicon-thai G2P      https://github.com/PyThaiNLP/lexicon-thai (G2P/)                       CC-BY-4.0
-//     volubilis.txt         VOLUBILIS headwords             PyPI thaiphon-data-volubilis (lexicon.db, column thai_word)            CC-BY-SA-4.0
-//     synonym.csv           PyThaiNLP thai-synonym          https://github.com/PyThaiNLP/thai-synonym                              CC0
+//     words_th.txt          PyThaiNLP thai words             https://github.com/PyThaiNLP/pythainlp (pythainlp/corpus/words_th.txt)   Apache-2.0
+//     th_TH.dic             LibreOffice Thai dictionary      https://github.com/LibreOffice/dictionaries (th_TH/th_TH.dic)          LGPL
+//     libthai/*.txt         libthai tdict-*.txt              https://github.com/tlwg/libthai (data/)                                LGPL-2.1
+//     thai_dict.csv         PyThaiNLP thai_dict (Wiktionary) pythainlp-corpus release thai_dict-v1.0                               CC-BY-SA-4.0
+//     wiktionary_g2p.tsv    PyThaiNLP lexicon-thai G2P       https://github.com/PyThaiNLP/lexicon-thai (G2P/)                       CC-BY-4.0
+//     volubilis.txt         VOLUBILIS headwords              PyPI thaiphon-data-volubilis (lexicon.db, column thai_word)            CC-BY-SA-4.0
+//     synonym.csv           PyThaiNLP thai-synonym           https://github.com/PyThaiNLP/thai-synonym                              CC0
+//     kaikki_en.tsv         English Wiktionary, Thai words   word<TAB>pos from https://kaikki.org/dictionary/Thai/                  CC-BY-SA-4.0
+//     kaikki_th.tsv         Thai Wiktionary, Thai words      word<TAB>pos from https://kaikki.org/thwiktionary/ (lang_code th)      CC-BY-SA-4.0
+//     wiki_titles.txt       Thai Wikipedia article titles    main namespace, no redirects, from thwiki-latest-page.sql.gz           CC-BY-SA-4.0
 //   Frequency lists
-//     tnc_freq.txt          Thai National Corpus            PyThaiNLP corpus                                                       CC0
-//     ttc_freq.txt          Thai Textbook Corpus            PyThaiNLP corpus                                                       CC0
-//     oscar_freq.csv        OSCAR web text (ICU tokens)     PyThaiNLP corpus oscar_icu                                             CC0
+//     tnc_freq.txt          Thai National Corpus             PyThaiNLP corpus                                                       CC0
+//     ttc_freq.txt          Thai Textbook Corpus             PyThaiNLP corpus                                                       CC0
+//     oscar_freq.csv        OSCAR web text (ICU tokens)      PyThaiNLP corpus oscar_icu                                             CC0
+//     tnc_2gram.txt         TNC word pairs                   pythainlp-corpus release tnc-v2017 (201705_2gram.txt)                  CC0
+//
+// Words:
+//   - "Core" words come from the dictionaries and Wiktionary; puzzles are built from core words only.
+//   - Wikipedia titles (places, animals, foods, people …) are accepted answers but not core.
+//   - การ/ความ/นัก/ผู้ + a verb or adjective is added only when real text uses the pair often enough
+//     (TNC word pairs), so made-up forms like การสวย never get in. Thai Wiktionary's own
+//     การ/ความ/นัก/ผู้ entries go through the same check.
+//   - OSCAR web tokens are not used as a word source: its machine tokeniser leaves too many fragments (เตอร์, ชั่น).
 //
 // Rarity:
 //   1. Each corpus gives a Zipf value (log10 of occurrences per billion words); a word's value is the best of the three,
 //      so a word that is common in any kind of text counts as known.
 //   2. Words in no corpus are split into dictionary words that are in a corpus (e.g. ไฟไหม้ = ไฟ + ไหม้);
 //      the compound takes its rarest part's value, minus a little for every extra part.
-//   3. Words get a level by rank: most common 40% → 0, next 30% → 1, next 20% → 2, rarest 10% → 3.
-//      Words that can't be scored at all get level 2.
+//   3. Level cut-offs are set by rank among core words: most common 40% → 0, next 30% → 1, next 20% → 2,
+//      rarest 10% → 3. The same cut-offs then apply to every word. Words that can't be scored at all get level 2.
 const fs = require('fs');
 const path = require('path');
 const { normalize, wordLength, THAI_ONLY } = require('../src/thai');
@@ -55,7 +67,11 @@ const sources = {
   pythainlp: read('words_th.txt'),
   libreoffice: read('th_TH.dic').slice(1).map((l) => l.split(/[\s/]/)[0]),
   libthai: fs.readdirSync(path.join(RAW, 'libthai')).flatMap((f) => read(path.join('libthai', f))),
-  wiktionary: [...read('thai_dict_words.txt').slice(1), ...read('wiktionary_g2p.tsv').map((l) => l.split('\t')[0])],
+  wiktionary: [
+    ...read('thai_dict.csv').slice(1).map((l) => l.slice(0, l.indexOf(','))),
+    ...read('wiktionary_g2p.tsv').map((l) => l.split('\t')[0]),
+    ...read('kaikki_en.tsv').map((l) => l.split('\t')[0]),
+  ],
   volubilis: read('volubilis.txt'),
   synonym: read('synonym.csv').slice(1).flatMap((l) => {
     const cols = l.split(',');
@@ -63,12 +79,76 @@ const sources = {
   }),
 };
 const words = new Map(); // word -> number of sources
-for (const [name, list] of Object.entries(sources)) {
+const core = new Set();
+function addAll(name, list, isCore = true) {
   const mine = new Set(list.map(clean).filter(ok));
-  for (const w of mine) words.set(w, (words.get(w) || 0) + 1);
-  console.log(`${name}: ${mine.size} words`);
+  let added = 0;
+  for (const w of mine) {
+    if (!words.has(w)) added++;
+    words.set(w, (words.get(w) || 0) + 1);
+    if (isCore) core.add(w);
+  }
+  console.log(`${name}: ${mine.size} words, ${added} new`);
 }
-console.log(`merged: ${words.size} words`);
+for (const [name, list] of Object.entries(sources)) addAll(name, list);
+
+// Word pairs from TNC, for checking derived words.
+const PREFIXES = ['การ', 'ความ', 'นัก', 'ผู้'];
+const unigram = new Map();
+for (const l of read('tnc_freq.txt')) {
+  const [w, c] = l.split('\t');
+  if (w) unigram.set(clean(w), Number(c));
+}
+const pairs = new Map();
+for (const l of read('tnc_2gram.txt')) {
+  const [x, y, c] = l.split('\t');
+  if (PREFIXES.includes(x)) pairs.set(x + '|' + clean(y), Number(c));
+}
+const MIN_PAIR = 3; // seen together at least this often
+const MIN_PAIR_SHARE = 0.02; // … and in at least 2% of the base word's uses (drops การควร, ผู้ปิด)
+function attested(prefix, base) {
+  const c = pairs.get(prefix + '|' + base) || 0;
+  return c >= MIN_PAIR && c / (unigram.get(base) || 1) >= MIN_PAIR_SHARE;
+}
+const derivedPrefix = (w) => PREFIXES.find((p) => w.startsWith(p) && w.length > p.length);
+
+// Thai Wiktionary: its many การ/ความ entries must pass the word-pair check like derived words.
+const thWikt = read('kaikki_th.tsv').map((l) => clean(l.split('\t')[0]));
+addAll('thai wiktionary', thWikt.filter((w) => {
+  const p = derivedPrefix(w);
+  return words.has(w) || !p || attested(p, w.slice(p.length));
+}));
+
+// Derived words: การ + verb, ความ + verb/adjective, นัก + verb, ผู้ + verb.
+const RULES = { 'การ': ['verb'], 'ความ': ['verb', 'adj'], 'นัก': ['verb'], 'ผู้': ['verb'] };
+const pos = new Map();
+function tag(w, p) {
+  w = clean(w);
+  if (!pos.has(w)) pos.set(w, new Set());
+  pos.get(w).add(p);
+}
+for (const f of ['kaikki_en.tsv', 'kaikki_th.tsv']) for (const l of read(f)) {
+  const [w, p] = l.split('\t');
+  if (p === 'verb' || p === 'adj') tag(w, p);
+}
+for (const l of read('thai_dict.csv').slice(1)) {
+  const i = l.indexOf(',');
+  const m = l.slice(i + 1);
+  if (m.includes('คำกริยา')) tag(l.slice(0, i), 'verb');
+  if (m.includes('คำคุณศัพท์') || m.includes('คำวิเศษณ์')) tag(l.slice(0, i), 'adj');
+}
+const derived = [];
+for (const [base, ps] of pos) for (const [p, need] of Object.entries(RULES)) {
+  if (need.some((x) => ps.has(x)) && attested(p, base)) derived.push(p + base);
+}
+addAll('derived', derived);
+
+// Wikipedia titles: accepted answers, not core. List pages are not words.
+// Long titles are article names rather than words (การประเมินกรณีข้อกังวลเรื่อง…), so they stop at WIKI_MAX_LENGTH letters.
+const LIST_PAGE = /^(รายชื่อ|รายนาม|รายพระนาม)/;
+const WIKI_MAX_LENGTH = 15;
+addAll('wikipedia', read('wiki_titles.txt').filter((t) => !LIST_PAGE.test(t) && wordLength(clean(t)) <= WIKI_MAX_LENGTH), false);
+console.log(`merged: ${words.size} words, ${core.size} core`);
 
 // ---------- frequencies ----------
 function loadFreq(file, sep, skipHeader) {
@@ -154,17 +234,29 @@ for (const w of words.keys()) {
 }
 scored.sort((a, b) => b[1] - a[1]);
 
+// Cut-offs come from core words only, so adding many names doesn't shift what counts as common.
+const coreScores = scored.filter(([w]) => core.has(w)).map(([, z]) => z);
+const cuts = [];
+let acc = 0;
+for (const share of LEVEL_SHARES.slice(0, -1)) {
+  acc += share;
+  cuts.push(coreScores[Math.min(coreScores.length - 1, Math.round(coreScores.length * acc) - 1)]);
+}
+console.log('level cut-offs (zipf):', cuts.map((z) => z.toFixed(2)).join(' / '));
 const level = new Map();
-let start = 0;
-LEVEL_SHARES.forEach((share, lv) => {
-  const end = lv === LEVEL_SHARES.length - 1 ? scored.length : start + Math.round(scored.length * share);
-  for (let i = start; i < end; i++) level.set(scored[i][0], lv);
-  if (end > start) console.log(`level ${lv}: ${end - start} words, zipf ${scored[end - 1][1].toFixed(2)}..${scored[start][1].toFixed(2)}`);
-  start = end;
-});
+for (const [w, z] of scored) {
+  let lv = 0;
+  while (lv < cuts.length && z < cuts[lv]) lv++;
+  level.set(w, lv);
+}
 for (const w of unscored) level.set(w, UNSCORED_LEVEL);
+const perLevel = [0, 0, 0, 0];
+for (const lv of level.values()) perLevel[lv]++;
+console.log('words per level:', perLevel.join(' / '));
 console.log(`direct ${directZipf.size}, via split ${viaSplit}, unscored ${unscored.length}`);
 
-const out = [...level.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([w, lv]) => `${w}\t${lv}`);
+const out = [...level.entries()]
+  .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+  .map(([w, lv]) => `${w}\t${lv}\t${core.has(w) ? 1 : 0}`);
 fs.writeFileSync(OUT, out.join('\n') + '\n');
 console.log(`wrote ${out.length} words to ${OUT}`);

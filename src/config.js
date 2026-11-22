@@ -50,7 +50,7 @@ module.exports = {
   // How likely each type is for those other slots (relative). Marks are half as likely as the others.
   TYPE_WEIGHT: { consonant: 1, vowel: 1, tone: 0.5 },
 
-  // Difficulty: how often a puzzle gets one uncommon letter (a letter in fewer than UNCOMMON_BELOW words).
+  // Difficulty: how often a puzzle gets one uncommon letter (UNCOMMON_LETTERS: the letters in fewest words).
   // easy = plain draw from real words (common letters come up more often);
   // medium = 2 or 3 rounds of each game (never round 1, a warm-up) get exactly one uncommon letter,
   //          the rest use common letters only (MEDIUM_UNCOMMON_CHANCE is the per-puzzle odds outside a game);
@@ -58,7 +58,9 @@ module.exports = {
   // The uncommon letter is drawn from all types turned on together, weighted by how many words use it,
   // and the same uncommon letter never comes up twice in one game.
   DIFFICULTIES: ['easy', 'medium', 'hard'],
-  UNCOMMON_BELOW: 10000,
+  // Fixed list (was "in fewer than 10,000 words" with the 119k-word dictionary). Kept fixed so adding words
+  // never changes the difficulty; ไ, ื and โ are within 250 words of each other, so no single cut-off would do.
+  UNCOMMON_LETTERS: 'ฉซญฐณถธผฝฟภศษฮึืโใำ๊๋็',
   MEDIUM_UNCOMMON_CHANCE: 0.5,
   MEDIUM_UNCOMMON_ROUNDS: [2, 3],
   // Letters that should come up less often than their word count says (1 = normal, 0.5 = half as often).

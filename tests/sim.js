@@ -37,6 +37,22 @@ assert.deepStrictEqual([...dict.uncommonLetters].sort(), [...'ฉซญฐณถ
   let marks = 0;
   for (let i = 0; i < 400; i++) marks += dict.typeOf(dict.makePuzzle(2, all, new Set(), 'hard').uncommon[0]) === 'tone' ? 1 : 0;
   assert.ok(marks < 70, 'hard: uncommon marks follow word counts (' + marks + '/400)');
+  // A game plans Medium's uncommon rounds: 2 or 3 of them, never the round-1 warm-up.
+  const { Room } = require('../src/game');
+  for (let i = 0; i < 300; i++) {
+    const room = Object.assign(Object.create(Room.prototype), { difficulty: 'medium' });
+    const plan = room.planUncommonRounds();
+    assert.ok((plan.size === 2 || plan.size === 3) && !plan.has(1), 'medium round plan ' + [...plan]);
+  }
+  // Within a game the same uncommon letter is not drawn twice.
+  for (let g = 0; g < 100; g++) {
+    const used = new Set();
+    for (let r = 0; r < 5; r++) {
+      const c = dict.makePuzzle(2, all, new Set(), 'one', used).uncommon[0];
+      assert.ok(!used.has(c), 'uncommon letter repeated in a game: ' + c);
+      used.add(c);
+    }
+  }
 }
 
 const server = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
@@ -225,11 +241,15 @@ async function main() {
   await waitFor(() => st[1].difficulty === 'hard');
   assert.ok((await post('action', { ...host, type: 'start' })).ok);
   const bestTotals = new Map();
+  const hardUncommon = new Set();
   for (let round = 1; round <= 5; round++) {
     const s = await waitFor(() => st[0].phase === 'playing' && st[0].round === round && st[0]);
     const letters = s.letters;
     assert.ok(letters.every((l) => dict.typeOf(l) === 'consonant'), 'consonants only');
     assert.strictEqual(letters.filter(dict.isUncommon).length, 1, 'hard: exactly one uncommon letter');
+    const uc = letters.find(dict.isUncommon);
+    assert.ok(!hardUncommon.has(uc), 'hard: uncommon letter not repeated in the game');
+    hardUncommon.add(uc);
     assert.deepStrictEqual(s.uncommon, letters.filter(dict.isUncommon));
     if (s.bonus) assert.ok(!dict.isUncommon(s.bonus), 'hard: bonus letter is common');
     const answers = words.filter((w) => /^[฀-๿]+$/.test(w) && letters.every((l) => w.includes(l)));

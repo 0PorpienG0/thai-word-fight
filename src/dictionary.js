@@ -59,12 +59,22 @@ const wordsWith = (letters) => letters.reduce((best, l) => {
 const LETTER_WORDS = new Map([...WORDS_WITH].map(([c, ws]) => [c, ws.length]));
 const UNCOMMON = new Set([...LETTER_WORDS].filter(([, n]) => n < config.UNCOMMON_BELOW).map(([c]) => c));
 const isUncommon = (c) => UNCOMMON.has(c);
+const letterWeight = (c) => (config.LETTER_WEIGHT && config.LETTER_WEIGHT[c]) ?? 1;
+// Pick one of the fitting letters; a down-weighted letter (LETTER_WEIGHT) is often swapped for another one.
+function pickLetter(fits) {
+  const c = pick(fits);
+  if (fits.length > 1 && Math.random() >= letterWeight(c)) return pick(fits.filter((x) => x !== c));
+  return c;
+}
 
 // One uncommon letter from the types turned on, weighted by how many words use it (ผ ~5× more often than ฮ).
-function pickUncommon(types) {
-  const cands = [...UNCOMMON].filter((c) => types.includes(typeOf(c)));
-  let r = Math.random() * cands.reduce((s, c) => s + LETTER_WORDS.get(c), 0);
-  for (const c of cands) if ((r -= LETTER_WORDS.get(c)) < 0) return c;
+function pickUncommon(types, avoid = new Set()) {
+  const ofTypes = [...UNCOMMON].filter((c) => types.includes(typeOf(c)));
+  const fresh = ofTypes.filter((c) => !avoid.has(c));
+  const cands = fresh.length ? fresh : ofTypes;
+  const weight = (c) => LETTER_WORDS.get(c) * letterWeight(c);
+  let r = Math.random() * cands.reduce((s, c) => s + weight(c), 0);
+  for (const c of cands) if ((r -= weight(c)) < 0) return c;
   return cands[cands.length - 1];
 }
 
@@ -97,7 +107,8 @@ function pickBonus(letters, types, commonOnly) {
   const answers = wordsWith(letters).filter((w) => containsAll(w, letters));
   for (let tries = 0; tries < 60; tries++) {
     const w = answers[Math.floor(Math.random() * answers.length)];
-    const cands = shuffle([...new Set(w)].filter((c) => pool.has(c) && !letters.includes(c)));
+    // Down-weighted letters (config.LETTER_WEIGHT) are skipped part of the time here too.
+    const cands = shuffle([...new Set(w)].filter((c) => pool.has(c) && !letters.includes(c) && Math.random() < letterWeight(c)));
     for (const c of cands.slice(0, 3)) {
       let n = 0;
       for (const a of answers) if (a.includes(c) && ++n >= config.MIN_BONUS_SOLUTIONS) return c;
@@ -106,19 +117,23 @@ function pickBonus(letters, types, commonOnly) {
   return null;
 }
 
-// Which type each slot gets: one consonant, then each other slot picks evenly from the types
-// turned on (at most one mark per puzzle).
+// Which type each slot gets: one consonant, then each other slot picks from the types turned on,
+// weighted by config.TYPE_WEIGHT (at most one mark per puzzle).
 function slotTypes(count, types) {
   const slots = ['consonant'];
   while (slots.length < count) {
     const allowed = types.filter((t) => !(t === 'tone' && slots.includes('tone')));
-    slots.push(pick(allowed));
+    const w = (t) => config.TYPE_WEIGHT[t] ?? 1;
+    let r = Math.random() * allowed.reduce((s, t) => s + w(t), 0);
+    slots.push(allowed.find((t) => (r -= w(t)) < 0) || allowed[allowed.length - 1]);
   }
   return slots;
 }
 
 // How a puzzle treats uncommon letters: 'any' (plain draw), 'one' (exactly one) or 'common' (none).
+// A game passes the rule itself (it plans Medium's rounds); a difficulty name picks one per puzzle.
 function uncommonRule(difficulty) {
+  if (['any', 'one', 'common'].includes(difficulty)) return difficulty;
   if (difficulty === 'hard') return 'one';
   if (difficulty === 'medium') return Math.random() < config.MEDIUM_UNCOMMON_CHANCE ? 'one' : 'common';
   return 'any';
@@ -127,15 +142,16 @@ function uncommonRule(difficulty) {
 // types: letter types turned on (always includes 'consonant'). Letters are taken from a real word,
 // so common letters come up more often and a puzzle is always solvable; then there must be enough answers.
 // In a 'one' puzzle the uncommon letter comes from pickUncommon (weighted across all types turned on).
-function makePuzzle(count, types = ['consonant'], avoidKeys = new Set(), difficulty = 'easy') {
+// avoidUncommon: uncommon letters already used this game (not drawn again while others are left).
+function makePuzzle(count, types = ['consonant'], avoidKeys = new Set(), difficulty = 'easy', avoidUncommon = new Set()) {
   types = config.LETTER_TYPES.filter((t) => t === 'consonant' || types.includes(t));
   const rule = uncommonRule(difficulty);
   // Keep the drawn uncommon letter for most attempts so the odds stay weighted; redraw only as a fallback.
-  const firstRare = rule === 'one' ? pickUncommon(types) : null;
+  const firstRare = rule === 'one' ? pickUncommon(types, avoidUncommon) : null;
   for (let attempt = 0; attempt < 14; attempt++) {
     const slots = slotTypes(count, types);
     let rareSlot = -1;
-    const rare = rule !== 'one' ? null : attempt < 6 ? firstRare : pickUncommon(types);
+    const rare = rule !== 'one' ? null : attempt < 6 ? firstRare : pickUncommon(types, avoidUncommon);
     if (rare) {
       const rareType = typeOf(rare);
       rareSlot = slots.indexOf(rareType);
@@ -149,7 +165,7 @@ function makePuzzle(count, types = ['consonant'], avoidKeys = new Set(), difficu
         const fits = chars.filter((c) => POOLS[slots[i]].has(c) && !letters.includes(c) &&
           (i === rareSlot ? c === rare : rule === 'any' || !UNCOMMON.has(c)));
         if (!fits.length) break;
-        letters.push(pick(fits));
+        letters.push(pickLetter(fits));
       }
       if (letters.length < count) continue;
       const final = [...letters.filter((l) => POOLS.consonant.has(l)), ...shuffle(letters.filter((l) => !POOLS.consonant.has(l)))];
@@ -163,7 +179,7 @@ function makePuzzle(count, types = ['consonant'], avoidKeys = new Set(), difficu
     }
   }
   // Last resort (very rare, e.g. ฮ + two common consonants): a plain puzzle beats a broken round.
-  if (difficulty !== 'easy') return makePuzzle(count, types, avoidKeys, 'easy');
+  if (rule !== 'any') return makePuzzle(count, types, avoidKeys, 'any');
   throw new Error('Could not generate a puzzle');
 }
 

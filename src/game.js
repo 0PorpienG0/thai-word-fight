@@ -155,6 +155,8 @@ class Room {
     this.round = 0;
     this.history = [];
     this.usedKeys = new Set();
+    this.usedUncommon = new Set();
+    this.uncommonRounds = this.planUncommonRounds();
     this.lastResult = null;
     this.nextRound();
   }
@@ -176,11 +178,29 @@ class Room {
     this.afterReveal();
   }
 
+  // Which rounds get one uncommon letter: Hard = all, Easy = none forced,
+  // Medium = 2 or 3 random rounds after round 1 (so every Medium game feels like Medium).
+  planUncommonRounds() {
+    const all = Array.from({ length: config.ROUNDS }, (_, i) => i + 1);
+    if (this.difficulty === 'hard') return new Set(all);
+    if (this.difficulty !== 'medium') return new Set();
+    const [lo, hi] = config.MEDIUM_UNCOMMON_ROUNDS;
+    const n = lo + Math.floor(Math.random() * (hi - lo + 1));
+    const later = all.slice(1);
+    for (let i = later.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [later[i], later[j]] = [later[j], later[i]];
+    }
+    return new Set(later.slice(0, n));
+  }
+
   nextRound() {
     this.round++;
     const count = config.lettersForRound(this.round);
-    this.puzzle = dict.makePuzzle(count, this.letterTypes, this.usedKeys, this.difficulty);
+    const rule = this.difficulty === 'easy' ? 'any' : this.uncommonRounds.has(this.round) ? 'one' : 'common';
+    this.puzzle = dict.makePuzzle(count, this.letterTypes, this.usedKeys, rule, this.usedUncommon);
     this.usedKeys.add(this.puzzle.key);
+    for (const c of this.puzzle.uncommon) this.usedUncommon.add(c);
     for (const pl of this.players.values()) pl.words = [];
     this.setPhase('countdown', config.COUNTDOWN_SECONDS, () => {
       this.setPhase('playing', config.ROUND_SECONDS, () => this.endRound());

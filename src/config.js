@@ -47,15 +47,23 @@ module.exports = {
   // The other slots each pick a type from the ones turned on with equal chance (at most one mark).
   // 'tone' is the Marks group: tone marks plus ็ and ์ (they sit on top of a letter, so one per puzzle).
   LETTER_TYPES: ['consonant', 'vowel', 'tone'],
+  // How likely each type is for those other slots (relative). Marks are half as likely as the others.
+  TYPE_WEIGHT: { consonant: 1, vowel: 1, tone: 0.5 },
 
   // Difficulty: how often a puzzle gets one uncommon letter (a letter in fewer than UNCOMMON_BELOW words).
   // easy = plain draw from real words (common letters come up more often);
-  // medium = MEDIUM_UNCOMMON_CHANCE of rounds get exactly one uncommon letter, the rest use common letters only;
+  // medium = 2 or 3 rounds of each game (never round 1, a warm-up) get exactly one uncommon letter,
+  //          the rest use common letters only (MEDIUM_UNCOMMON_CHANCE is the per-puzzle odds outside a game);
   // hard = every round has exactly one uncommon letter. The other letters (and any bonus letter) are common.
-  // The uncommon letter is drawn from all types turned on together, weighted by how many words use it.
+  // The uncommon letter is drawn from all types turned on together, weighted by how many words use it,
+  // and the same uncommon letter never comes up twice in one game.
   DIFFICULTIES: ['easy', 'medium', 'hard'],
   UNCOMMON_BELOW: 10000,
   MEDIUM_UNCOMMON_CHANCE: 0.5,
+  MEDIUM_UNCOMMON_ROUNDS: [2, 3],
+  // Letters that should come up less often than their word count says (1 = normal, 0.5 = half as often).
+  // ื โ ำ sit just under the uncommon line and would otherwise fill a third of Hard rounds.
+  LETTER_WEIGHT: { '็': 0.5, '๊': 0.5, 'ื': 0.6, 'โ': 0.6, 'ำ': 0.6 },
 
   THREE_LETTER_MULTIPLIER: 1.25,
 

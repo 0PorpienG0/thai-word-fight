@@ -403,6 +403,19 @@
     if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('btn-join').click(); }
   });
 
+  // Scroll boxes (lobby, final): fade the top/bottom edge only while there is more to scroll that way.
+  document.querySelectorAll('.shell-box').forEach((box) => {
+    const sc = box.querySelector('.box-scroll');
+    const update = () => {
+      box.classList.toggle('can-up', sc.scrollTop > 2);
+      box.classList.toggle('can-down', sc.scrollTop + sc.clientHeight < sc.scrollHeight - 2);
+    };
+    sc.addEventListener('scroll', update, { passive: true });
+    const ro = new ResizeObserver(update);
+    ro.observe(sc);
+    ro.observe(sc.querySelector('.box-content'));
+  });
+
   // ---------- lobby ----------
   // Letter types: consonants are always on; vowels and marks toggle.
   document.querySelectorAll('[data-type]').forEach((b) => (b.onclick = () => {

@@ -152,6 +152,7 @@ input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px
 
 /* ---------- home ---------- */
 #home { justify-content: center; gap: 22px; }
+#home .panel { padding: 20px; }
 .floaters { position: absolute; inset: 0; pointer-events: none; overflow: hidden; animation: none !important; }
 .floaters span {
   position: absolute; font-family: var(--font-letter); font-weight: 700; color: rgba(255, 255, 255, .06);
@@ -189,7 +190,7 @@ input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px
 }
 .wordmark em { font-style: normal; background: linear-gradient(90deg, var(--primary), #ff8a3d); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .tagline { color: var(--text-2); font-size: 15px; }
-.divider { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; margin: 4px 0; }
+.divider { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 13px; margin: 6px 0; }
 .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--panel-line); }
 .join-row { display: flex; gap: 8px; }
 .join-row input { flex: 1; min-width: 0; }
@@ -197,7 +198,7 @@ input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px
 .footnote { font-size: 13px; color: var(--muted); text-align: center; }
 
 /* ---------- lobby ---------- */
-.room-head { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 8px; margin-bottom: 14px; }
+.room-head { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 8px; padding-bottom: 7px; /* room for the keycaps' 7px depth, so the gap below looks like 16px */ }
 .room-code { display: flex; gap: 8px; }
 .room-code .key { min-width: 0; width: 58px; height: 64px; padding: 0; font-family: var(--font-display); font-size: 34px; animation: key-drop .5s var(--spring) both; }
 .room-code .key:nth-child(2) { animation-delay: .06s; }
@@ -205,7 +206,7 @@ input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px
 .room-code .key:nth-child(4) { animation-delay: .18s; }
 @keyframes key-drop { from { opacity: 0; transform: translateY(-18px) scale(.9); } }
 .block-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-.block-head h3 { font-family: var(--font-display); font-size: 15px; font-weight: 600; color: var(--text-2); letter-spacing: .04em; }
+.block-head h3 { font-family: var(--font-display); font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .16em; text-transform: uppercase; }
 .count-pill { font-family: var(--font-display); font-size: 13px; font-weight: 700; background: var(--primary); color: var(--on-primary); border-radius: 999px; padding: 0 9px; line-height: 22px; }
 .player-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px; }
 .player-grid li {
@@ -232,11 +233,11 @@ input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px
 /* ---------- lobby: game settings ---------- */
 .settings .block-head { flex-wrap: wrap; }
 .settings-note { margin-left: auto; font-size: 13px; color: var(--muted); }
-.setting + .setting { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--panel-line); }
+.setting + .setting { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--panel-line); }
 .setting-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 10px; }
 .setting-label { font-weight: 600; font-size: 15px; }
 .setting-hint { font-size: 13px; color: var(--muted); }
-.setting-desc { margin: 10px 2px 0; font-size: 14px; color: var(--text-2); min-height: 1.5em; }
+.setting-desc { margin: 10px 0 0; font-size: 14px; color: var(--text-2); min-height: 1.5em; }
 
 /* Letter type toggles: a mini keycap + name; on = yellow keycap and a check. */
 .toggles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -317,16 +318,39 @@ input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px
 .avatar, .chips li, .player-grid .name, #scoreboard .nm, .podium .pn, .final-list .nm, .mvp-meta, .reveal-card .who, .feedback, .word-form input { font-family: var(--font-letter); }
 
 
-.sticky-cta {
-  position: sticky; bottom: 0; margin-top: auto; z-index: 2; display: flex; flex-direction: column; gap: 8px;
-  padding: 14px 0 calc(4px + env(safe-area-inset-bottom));
+.sticky-cta { flex: none; display: flex; flex-direction: column; gap: 8px; }
+
+/* App-shell screens (lobby, final): exactly one screen tall, so the page itself never scrolls.
+   The header and the buttons stay put; the box in between takes the rest and scrolls inside. */
+.screen.app-shell { height: 100dvh; min-height: 0; overflow: hidden; padding-bottom: calc(19px + env(safe-area-inset-bottom)); }
+/* Leave room sits a little above the middle between the Start button (incl. its 5px depth) and the bottom edge: 9px above, 19px below. */
+.app-shell .sticky-cta .leave-btn { margin-top: 6px; }
+.app-shell > :not(.shell-box) { flex: none; }
+.shell-box { position: relative; flex: 1 1 auto; min-height: 0; padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.box-scroll {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px; border-radius: inherit;
+  scrollbar-gutter: stable;
 }
-/* Soft fade behind the button that spans the whole screen width, so it has no visible edges. */
-.sticky-cta::before {
-  content: ''; position: absolute; z-index: -1; pointer-events: none;
-  left: 50%; width: 100vw; transform: translateX(-50%); top: -28px; bottom: calc(-24px - env(safe-area-inset-bottom));
-  background: linear-gradient(to top, rgba(13, 11, 31, .75), rgba(13, 11, 31, 0));
+/* Chrome/Safari/Edge: a hairline 3px thumb that stops short of the box's rounded corners.
+   (The standard scrollbar-width would make Chrome ignore these, so it is only set for browsers without them.) */
+.box-scroll::-webkit-scrollbar { width: 9px; }
+.box-scroll::-webkit-scrollbar-track { background: transparent; margin: 28px 0; }
+.box-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .2); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
+.box-scroll::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 255, 255, .34); }
+@supports not selector(::-webkit-scrollbar) { .box-scroll { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .22) transparent; } }
+/* A mouse scrollbar takes a 9px gutter on the right; trim the padding there so both sides read 20px. */
+@media (hover: hover) and (pointer: fine) { .box-scroll { padding-right: 11px; } }
+.box-scroll:focus { outline: none; }
+.box-scroll:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+/* Soft edge fades that show only while there is more to scroll that way (app.js sets can-up / can-down). */
+.shell-box::before, .shell-box::after {
+  content: ''; position: absolute; left: 1px; right: 1px; height: 30px; z-index: 1; pointer-events: none;
+  opacity: 0; transition: opacity .2s var(--ease);
 }
+.shell-box::before { top: 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; background: linear-gradient(to bottom, rgba(18, 15, 40, .95), rgba(18, 15, 40, 0)); }
+.shell-box::after { bottom: 0; border-radius: 0 0 var(--radius-lg) var(--radius-lg); background: linear-gradient(to top, rgba(18, 15, 40, .95), rgba(18, 15, 40, 0)); }
+.shell-box.can-up::before, .shell-box.can-down::after { opacity: 1; }
+.box-section + .box-section { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--panel-line); }
 .sticky-cta .btn { width: 100%; }
 .wait { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--muted); font-size: 15px; }
 .dots-loader { display: inline-flex; gap: 4px; }
@@ -680,7 +704,7 @@ input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px
 .confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; animation: none !important; }
 .final-head { text-align: center; }
 .final-title { font-family: var(--font-display); font-size: 34px; letter-spacing: .02em; margin-top: 4px; }
-.podium { list-style: none; padding: 0; margin: 40px 0 0; display: flex; justify-content: center; align-items: flex-end; gap: 10px; }
+.podium { list-style: none; padding: 0; margin: 8px 0 16px; display: flex; justify-content: center; align-items: flex-end; gap: 10px; }
 .podium li { flex: 1; max-width: 136px; display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
 .podium .who { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; max-width: 100%; animation: pop-in .5s var(--spring) both; }
 .podium .crown { color: var(--gold); filter: drop-shadow(0 0 10px rgba(251, 191, 36, .8)); margin-bottom: -6px; }
@@ -710,6 +734,7 @@ input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px
 .mvp .mvp-label .i { width: 18px; height: 18px; }
 .mvp .w { font-size: 38px; }
 .final-list { list-style: none; margin: 0; padding: 6px; }
+#final .final-list { margin-top: 12px; padding: 0; }
 .final-list li { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 14px; }
 .final-list li.me { background: rgba(255, 210, 63, .08); }
 .final-list .rk { width: 24px; text-align: center; color: var(--muted); font-family: var(--font-display); font-weight: 700; }

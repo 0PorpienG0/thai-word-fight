@@ -43,75 +43,82 @@
   </section>
 
   <!-- Lobby -->
-  <section id="lobby" class="screen narrow" hidden>
+  <section id="lobby" class="screen narrow app-shell" hidden>
     <div class="room-head">
       <span class="eyebrow">Room code</span>
       <div id="lobby-code" class="room-code"></div>
     </div>
 
-    <div class="panel">
-      <div class="block-head"><h3>Players</h3><span id="lobby-count" class="count-pill">0</span></div>
-      <ul id="lobby-players" class="player-grid"></ul>
-    </div>
-
-    <div class="panel settings">
-      <div class="block-head"><h3>Game settings</h3><span id="settings-note" class="settings-note">Only the host can change these</span></div>
-
-      <div class="setting">
-        <div class="setting-head"><span class="setting-label" id="letters-label">Letters</span><span class="setting-hint">Puzzles mix the types you turn on</span></div>
-        <div class="toggles" role="group" aria-labelledby="letters-label">
-          <button type="button" class="toggle" data-type="consonant" aria-pressed="true" aria-describedby="cons-locked">
-            <span class="tg-key">กข</span><span class="tg-name">Consonants</span>
-            <svg class="i tg-mark" aria-hidden="true"><use href="#i-lock"/></svg><span id="cons-locked" class="sr-only">Always on</span>
-          </button>
-          <button type="button" class="toggle" data-type="vowel" aria-pressed="false">
-            <span class="tg-key">กา</span><span class="tg-name">Vowels</span>
-            <svg class="i tg-mark" aria-hidden="true"><use href="#i-check"/></svg>
-          </button>
-          <button type="button" class="toggle" data-type="tone" aria-pressed="false">
-            <span class="tg-key">ก่</span><span class="tg-name">Marks</span>
-            <svg class="i tg-mark" aria-hidden="true"><use href="#i-check"/></svg>
-          </button>
-        </div>
-      </div>
-
-      <div class="setting">
-        <div class="setting-head"><span class="setting-label" id="scoring-label">Scoring</span></div>
-        <div class="segmented" role="radiogroup" aria-labelledby="scoring-label" aria-describedby="scoring-desc">
-          <button type="button" role="radio" data-scoring="total" aria-checked="true">Total</button>
-          <button type="button" role="radio" data-scoring="best" aria-checked="false">Best word</button>
-        </div>
-        <p id="scoring-desc" class="setting-desc" aria-live="polite"></p>
-      </div>
-
-      <div class="setting">
-        <div class="setting-head"><span class="setting-label" id="difficulty-label">Difficulty</span></div>
-        <div class="segmented" role="radiogroup" aria-labelledby="difficulty-label" aria-describedby="difficulty-desc">
-          <button type="button" role="radio" data-difficulty="easy" aria-checked="true">Easy</button>
-          <button type="button" role="radio" data-difficulty="medium" aria-checked="false">Medium</button>
-          <button type="button" role="radio" data-difficulty="hard" aria-checked="false">Hard</button>
-        </div>
-        <p id="difficulty-desc" class="setting-desc" aria-live="polite"></p>
-      </div>
-
-      <div class="setting">
-        <button type="button" id="banned-toggle" class="disclosure" aria-expanded="false" aria-controls="banned-body">
-          <span class="setting-label">Banned words</span>
-          <span id="banned-count" class="count-pill">0</span>
-          <svg class="i disc-caret" aria-hidden="true"><use href="#i-chevron"/></svg>
-        </button>
-        <div id="banned-body" hidden>
-          <p class="setting-desc">Any word that contains one of these is refused.</p>
-          <form id="banned-form" class="banned-form" autocomplete="off">
-            <input id="banned-input" lang="th" maxlength="30" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Type a word…" aria-label="Word to ban">
-            <button type="submit" class="btn small">Add</button>
-          </form>
-          <ul id="banned-list" class="ban-chips" aria-label="Banned words"></ul>
-          <div id="banned-actions" class="banned-actions">
-            <button type="button" id="banned-reset" class="btn ghost small">Reset to default</button>
-            <button type="button" id="banned-clear" class="btn ghost small">Clear all</button>
+    <!-- One box holds players and settings; only this box scrolls (the room code and buttons stay put). -->
+    <div class="panel shell-box">
+      <div class="box-scroll" tabindex="0" aria-label="Players and game settings">
+        <div class="box-content">
+          <div class="box-section">
+            <div class="block-head"><h3>Players</h3><span id="lobby-count" class="count-pill">0</span></div>
+            <ul id="lobby-players" class="player-grid"></ul>
           </div>
-          <p id="banned-error" class="error banned-error" role="alert"></p>
+
+          <div class="box-section settings">
+            <div class="block-head"><h3>Game settings</h3><span id="settings-note" class="settings-note">Only the host can change these</span></div>
+
+            <div class="setting">
+              <div class="setting-head"><span class="setting-label" id="letters-label">Letters</span><span class="setting-hint">Puzzles mix the types you turn on</span></div>
+              <div class="toggles" role="group" aria-labelledby="letters-label">
+                <button type="button" class="toggle" data-type="consonant" aria-pressed="true" aria-describedby="cons-locked">
+                  <span class="tg-key">กข</span><span class="tg-name">Consonants</span>
+                  <svg class="i tg-mark" aria-hidden="true"><use href="#i-lock"/></svg><span id="cons-locked" class="sr-only">Always on</span>
+                </button>
+                <button type="button" class="toggle" data-type="vowel" aria-pressed="false">
+                  <span class="tg-key">กา</span><span class="tg-name">Vowels</span>
+                  <svg class="i tg-mark" aria-hidden="true"><use href="#i-check"/></svg>
+                </button>
+                <button type="button" class="toggle" data-type="tone" aria-pressed="false">
+                  <span class="tg-key">ก่</span><span class="tg-name">Marks</span>
+                  <svg class="i tg-mark" aria-hidden="true"><use href="#i-check"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="setting">
+              <div class="setting-head"><span class="setting-label" id="scoring-label">Scoring</span></div>
+              <div class="segmented" role="radiogroup" aria-labelledby="scoring-label" aria-describedby="scoring-desc">
+                <button type="button" role="radio" data-scoring="total" aria-checked="true">Total</button>
+                <button type="button" role="radio" data-scoring="best" aria-checked="false">Best word</button>
+              </div>
+              <p id="scoring-desc" class="setting-desc" aria-live="polite"></p>
+            </div>
+
+            <div class="setting">
+              <div class="setting-head"><span class="setting-label" id="difficulty-label">Difficulty</span></div>
+              <div class="segmented" role="radiogroup" aria-labelledby="difficulty-label" aria-describedby="difficulty-desc">
+                <button type="button" role="radio" data-difficulty="easy" aria-checked="true">Easy</button>
+                <button type="button" role="radio" data-difficulty="medium" aria-checked="false">Medium</button>
+                <button type="button" role="radio" data-difficulty="hard" aria-checked="false">Hard</button>
+              </div>
+              <p id="difficulty-desc" class="setting-desc" aria-live="polite"></p>
+            </div>
+
+            <div class="setting">
+              <button type="button" id="banned-toggle" class="disclosure" aria-expanded="false" aria-controls="banned-body">
+                <span class="setting-label">Banned words</span>
+                <span id="banned-count" class="count-pill">0</span>
+                <svg class="i disc-caret" aria-hidden="true"><use href="#i-chevron"/></svg>
+              </button>
+              <div id="banned-body" hidden>
+                <p class="setting-desc">Any word that contains one of these is refused.</p>
+                <form id="banned-form" class="banned-form" autocomplete="off">
+                  <input id="banned-input" lang="th" maxlength="30" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Type a word…" aria-label="Word to ban">
+                  <button type="submit" class="btn small">Add</button>
+                </form>
+                <ul id="banned-list" class="ban-chips" aria-label="Banned words"></ul>
+                <div id="banned-actions" class="banned-actions">
+                  <button type="button" id="banned-reset" class="btn ghost small">Reset to default</button>
+                  <button type="button" id="banned-clear" class="btn ghost small">Clear all</button>
+                </div>
+                <p id="banned-error" class="error banned-error" role="alert"></p>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -173,15 +180,21 @@
   </section>
 
   <!-- Final -->
-  <section id="final" class="screen narrow" hidden>
+  <section id="final" class="screen narrow app-shell" hidden>
     <canvas id="confetti" class="confetti" aria-hidden="true"></canvas>
     <div class="final-head">
       <span class="eyebrow">Game over</span>
       <h2 class="final-title">Final standings</h2>
     </div>
-    <ol id="podium" class="podium"></ol>
-    <div id="game-mvp" class="mvp"></div>
-    <ol id="final-list" class="final-list panel"></ol>
+    <div class="panel shell-box">
+      <div class="box-scroll" tabindex="0" aria-label="Final standings">
+        <div class="box-content">
+          <ol id="podium" class="podium"></ol>
+          <div id="game-mvp" class="mvp"></div>
+          <ol id="final-list" class="final-list"></ol>
+        </div>
+      </div>
+    </div>
     <div class="sticky-cta">
       <button id="btn-again" class="btn primary big">Back to lobby · play again</button>
       <p id="final-wait" class="wait"><span class="dots-loader"><i></i><i></i><i></i></span>Waiting for the host</p>

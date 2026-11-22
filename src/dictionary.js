@@ -49,9 +49,14 @@ function shuffle(arr) {
   return a;
 }
 
+const POOLS = { consonant: new Set(config.CONSONANTS), vowel: new Set(config.VOWELS), tone: new Set(config.TONES) };
+const typeOf = (c) => Object.keys(POOLS).find((t) => POOLS[t].has(c));
+
 // Optional bonus letter for a 2-letter puzzle: taken from a real answer so enough words use all three.
-function pickBonus(letters, mode) {
-  const pool = new Set(mode === 'vowel' ? [...config.CONSONANTS, ...config.VOWELS] : config.CONSONANTS);
+// It comes from the letter types turned on, and never makes a second tone mark.
+function pickBonus(letters, types) {
+  const hasTone = letters.some((l) => POOLS.tone.has(l));
+  const pool = new Set(types.filter((t) => !(t === 'tone' && hasTone)).flatMap((t) => [...POOLS[t]]));
   const answers = dict.list.filter((w) => containsAll(w, letters));
   for (let tries = 0; tries < 60; tries++) {
     const w = answers[Math.floor(Math.random() * answers.length)];
@@ -64,35 +69,48 @@ function pickBonus(letters, mode) {
   return null;
 }
 
-// mode: 'consonant' | 'vowel'. Picks letters from a real word so a puzzle is always solvable,
-// then checks there are enough answers overall.
-function makePuzzle(count, mode, avoidKeys = new Set()) {
-  const consSet = new Set(config.CONSONANTS);
-  const vowSet = new Set(config.VOWELS);
-  // In vowel mode a vowel is only a chance, not guaranteed.
-  const withVowel = mode === 'vowel' && Math.random() < config.VOWEL_CHANCE;
-  for (let tries = 0; tries < 500; tries++) {
-    const w = dict.list[Math.floor(Math.random() * dict.list.length)];
-    const chars = [...new Set(w)];
-    const cons = shuffle(chars.filter((c) => consSet.has(c)));
-    let letters;
-    if (withVowel) {
-      const vows = shuffle(chars.filter((c) => vowSet.has(c)));
-      if (vows.length < 1 || cons.length < count - 1) continue;
-      letters = [...cons.slice(0, count - 1), vows[0]];
-    } else {
-      if (cons.length < count) continue;
-      letters = cons.slice(0, count);
-    }
-    const key = [...letters].sort().join('');
-    if (avoidKeys.has(key)) continue;
-    const solutions = countSolutions(letters);
-    if (solutions >= config.MIN_SOLUTIONS) {
-      const bonus = count === 2 && Math.random() < config.BONUS_LETTER_CHANCE ? pickBonus(letters, mode) : null;
-      return { letters, key, solutions, bonus };
+// Which type each slot gets: one consonant, then each other slot picks evenly from the types
+// turned on (at most one tone mark per puzzle).
+function slotTypes(count, types) {
+  const slots = ['consonant'];
+  while (slots.length < count) {
+    const allowed = types.filter((t) => !(t === 'tone' && slots.includes('tone')));
+    slots.push(allowed[Math.floor(Math.random() * allowed.length)]);
+  }
+  return slots;
+}
+
+// types: letter types turned on (always includes 'consonant'). Letters are taken from a real word,
+// so common letters come up more often and a puzzle is always solvable; then there must be enough answers.
+function makePuzzle(count, types = ['consonant'], avoidKeys = new Set()) {
+  types = config.LETTER_TYPES.filter((t) => t === 'consonant' || types.includes(t));
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const slots = slotTypes(count, types);
+    const need = {};
+    for (const t of slots) need[t] = (need[t] || 0) + 1;
+    for (let tries = 0; tries < 500; tries++) {
+      const w = dict.list[Math.floor(Math.random() * dict.list.length)];
+      const chars = [...new Set(w)];
+      const letters = [];
+      let ok = true;
+      for (const t of Object.keys(need)) {
+        const got = shuffle(chars.filter((c) => POOLS[t].has(c))).slice(0, need[t]);
+        if (got.length < need[t]) { ok = false; break; }
+        letters.push(...got);
+      }
+      if (!ok) continue;
+      const ordered = shuffle(letters.filter((l) => !POOLS.consonant.has(l)));
+      const final = [...letters.filter((l) => POOLS.consonant.has(l)), ...ordered];
+      const key = [...final].sort().join('');
+      if (avoidKeys.has(key)) continue;
+      const solutions = countSolutions(final);
+      if (solutions >= config.MIN_SOLUTIONS) {
+        const bonus = count === 2 && Math.random() < config.BONUS_LETTER_CHANCE ? pickBonus(final, types) : null;
+        return { letters: final, key, solutions, bonus };
+      }
     }
   }
   throw new Error('Could not generate a puzzle');
 }
 
-module.exports = { normalize, has, scoreWord, containsAll, makePuzzle, wordLength, size: dict.set.size, list: dict.list };
+module.exports = { normalize, has, scoreWord, containsAll, makePuzzle, typeOf, wordLength, size: dict.set.size, list: dict.list };

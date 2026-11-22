@@ -230,6 +230,9 @@ input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px
 .avatar.lg { width: 56px; height: 56px; border-radius: 18px; font-size: 24px; box-shadow: 0 5px 0 hsl(var(--h) 60% 32%); }
 
 .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.modes.three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.modes.three .mode { padding: 12px 8px; min-width: 0; }
+.modes.three .mode b { font-size: 13px; }
 .mode {
   display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left;
   padding: 14px; border-radius: 18px; border: 1.5px solid var(--panel-line); background: rgba(0, 0, 0, .2);
@@ -363,6 +366,7 @@ input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px
 .letter:nth-of-type(2) { animation-delay: .08s; }
 .letter:nth-of-type(3) { animation-delay: .16s; }
 .letter.vowel { --key: #ffeaf6; --key-2: #fbd0e8; --key-depth: #d68ab4; --key-ink: #5a1740; }
+.letter.tone { --key: #e6f4ff; --key-2: #c9e6fb; --key-depth: #7fb3d8; --key-ink: #123b5c; }
 .letter.found {
   background: linear-gradient(180deg, var(--key-found), var(--key-found-2)); color: var(--key-found-ink);
   transform: translateY(6px);

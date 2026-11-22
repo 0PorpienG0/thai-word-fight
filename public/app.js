@@ -1,7 +1,8 @@
 (() => {
   const $ = (id) => document.getElementById(id);
   const VOWELS = new Set(['า', 'ิ', 'ี', 'ึ', 'ื', 'ุ', 'ู', 'เ', 'แ', 'โ', 'ไ', 'ะ', 'ั', 'ำ']);
-  const ABOVE = new Set(['ิ', 'ี', 'ึ', 'ื', 'ั']);
+  const ABOVE = new Set(['ิ', 'ี', 'ึ', 'ื', 'ั', '่', '้', '๊', '๋']);
+  const TONES = new Set(['่', '้', '๊', '๋']);
   const BELOW = new Set(['ุ', 'ู']);
 
   let creds = null; // {code, id, token}
@@ -387,7 +388,13 @@
   });
 
   // ---------- lobby ----------
-  document.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => action('mode', { mode: b.dataset.mode })));
+  // Letter types: consonants are always on; vowels and tone marks toggle.
+  document.querySelectorAll('[data-type]').forEach((b) => (b.onclick = () => {
+    if (b.dataset.type === 'consonant') return;
+    const cur = new Set(state.letterTypes || ['consonant']);
+    cur.has(b.dataset.type) ? cur.delete(b.dataset.type) : cur.add(b.dataset.type);
+    action('letters', { types: [...cur] });
+  }));
   document.querySelectorAll('[data-scoring]').forEach((b) => (b.onclick = () => action('scoring', { scoring: b.dataset.scoring })));
   // Host buttons: one request at a time, and say so if the server can't be reached.
   const hostButton = (btn, type) => (btn.onclick = async () => {
@@ -524,10 +531,10 @@
       .join(''));
     state.scoreboard.forEach((p) => seen.add(p.id));
     document.querySelectorAll('.mode').forEach((b) => {
-      const on = b.dataset.mode ? b.dataset.mode === state.mode : b.dataset.scoring === (state.scoring || 'total');
+      const on = b.dataset.type ? (state.letterTypes || ['consonant']).includes(b.dataset.type) : b.dataset.scoring === (state.scoring || 'total');
       b.classList.toggle('active', on);
       b.setAttribute('aria-checked', on);
-      b.disabled = !isHost();
+      b.disabled = !isHost() || b.dataset.type === 'consonant';
     });
     $('btn-start').hidden = !isHost();
     $('lobby-wait').hidden = isHost();
@@ -638,7 +645,7 @@
     $('letters').dataset.key = key;
     $('letters').dataset.n = s.letters.length + (s.bonus ? 1 : 0);
     $('letters').innerHTML = s.letters
-      .map((l) => `<div class="letter ${VOWELS.has(l) ? 'vowel' : ''}" data-l="${esc(l)}">${showLetter(l)}</div>`)
+      .map((l) => `<div class="letter ${VOWELS.has(l) ? 'vowel' : TONES.has(l) ? 'tone' : ''}" data-l="${esc(l)}">${showLetter(l)}</div>`)
       .join('<span class="plus">+</span>') +
       (s.bonus
         ? `<span class="plus">+</span><div class="letter bonus" data-l="${esc(s.bonus)}">${showLetter(s.bonus)}<span class="bonus-tag">BONUS</span></div>`

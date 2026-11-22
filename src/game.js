@@ -17,7 +17,7 @@ class Room {
   constructor(code, onChange) {
     this.code = code;
     this.onChange = onChange; // called whenever clients should get fresh state
-    this.mode = 'consonant';
+    this.letterTypes = ['consonant']; // consonants always; host can add 'vowel' and 'tone'
     this.scoring = 'total'; // 'total' = all words add up, 'best' = only each player's best word counts
     this.hostId = null;
     this.players = new Map();
@@ -122,10 +122,10 @@ class Room {
   }
 
   // ---------- flow ----------
-  setMode(p, mode) {
+  setLetterTypes(p, types) {
     if (p.id !== this.hostId || this.phase !== 'lobby') return 'เปลี่ยนโหมดได้เฉพาะหัวห้องในห้องรอ';
-    if (mode !== 'consonant' && mode !== 'vowel') return 'โหมดไม่ถูกต้อง';
-    this.mode = mode;
+    if (!Array.isArray(types) || !types.every((t) => config.LETTER_TYPES.includes(t))) return 'โหมดไม่ถูกต้อง';
+    this.letterTypes = config.LETTER_TYPES.filter((t) => t === 'consonant' || types.includes(t));
     this.changed();
   }
 
@@ -171,7 +171,7 @@ class Room {
   nextRound() {
     this.round++;
     const count = config.lettersForRound(this.round);
-    this.puzzle = dict.makePuzzle(count, this.mode, this.usedKeys);
+    this.puzzle = dict.makePuzzle(count, this.letterTypes, this.usedKeys);
     this.usedKeys.add(this.puzzle.key);
     for (const pl of this.players.values()) pl.words = [];
     this.setPhase('countdown', config.COUNTDOWN_SECONDS, () => {
@@ -312,7 +312,7 @@ class Room {
     const me = this.players.get(forId);
     const v = {
       code: this.code,
-      mode: this.mode,
+      letterTypes: this.letterTypes,
       scoring: this.scoring,
       phase: this.phase,
       round: this.round,

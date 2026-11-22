@@ -39,8 +39,9 @@ module.exports = {
   // Rarity bonus by level from data/words.tsv: common 40% / uncommon 30% / rare 20% / very rare 10%.
   RARITY_BONUS: [0, 10, 20, 30],
 
-  // Vowel mode: each round has this chance of including one vowel (otherwise consonants only).
-  VOWEL_CHANCE: 0.5,
+  // Letter types the host can turn on. Consonants are always on; every puzzle has at least one.
+  // The other slots each pick a type from the ones turned on with equal chance (at most one tone mark).
+  LETTER_TYPES: ['consonant', 'vowel', 'tone'],
 
   THREE_LETTER_MULTIPLIER: 1.25,
 
@@ -58,4 +59,5 @@ module.exports = {
   // Letter pools
   CONSONANTS: 'กขคงจฉชซญดตถทธนบปผฝพฟภมยรลวศษสหอฮ'.split(''),
   VOWELS: ['า', 'ิ', 'ี', 'ึ', 'ื', 'ุ', 'ู', 'เ', 'แ', 'โ', 'ไ', 'ะ', 'ั', 'ำ'],
+  TONES: ['่', '้', '๊', '๋'],
 };

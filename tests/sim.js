@@ -69,8 +69,11 @@ async function main() {
 
   // Only host can change mode / start
   assert.strictEqual((await post('action', { ...b, type: 'start' })).ok, false);
-  assert.ok((await post('action', { ...host, type: 'mode', mode: 'vowel' })).ok);
-  await waitFor(() => st[1].mode === 'vowel');
+  assert.strictEqual((await post('action', { ...b, type: 'letters', types: ['vowel'] })).ok, false, 'non-host cannot change letters');
+  assert.strictEqual((await post('action', { ...host, type: 'letters', types: ['nope'] })).ok, false, 'unknown letter type refused');
+  // Consonants stay on even when not sent.
+  assert.ok((await post('action', { ...host, type: 'letters', types: ['tone', 'vowel'] })).ok);
+  await waitFor(() => st[1].letterTypes && st[1].letterTypes.join() === 'consonant,vowel,tone');
   assert.ok((await post('action', { ...host, type: 'start' })).ok);
 
   const totals = [0, 0, 0];
@@ -104,9 +107,12 @@ async function main() {
     }
     assert.ok(letters.length === 2 || letters.length === 3, 'letters 2-3');
     if (round <= 3) assert.strictEqual(letters.length, 2, 'rounds 1-3 have 2 letters');
-    const vowels = letters.filter((l) => 'าิีึืุูเแโไะัำ'.includes(l)).length;
-    assert.ok(vowels <= 1, 'vowel mode has at most one vowel');
-    vowelRounds += vowels;
+    const types = letters.map(dict.typeOf);
+    assert.ok(types.every(Boolean), 'every letter is a consonant, vowel or tone mark');
+    assert.ok(types.includes('consonant'), 'at least one consonant');
+    assert.ok(types.filter((t) => t === 'tone').length <= 1, 'at most one tone mark');
+    if (s.bonus) assert.ok(dict.typeOf(s.bonus) && !(dict.typeOf(s.bonus) === 'tone' && types.includes('tone')), 'bonus fits the letter types');
+    vowelRounds += types.some((t) => t !== 'consonant') ? 1 : 0;
 
     let answers = words.filter((w) => /^[฀-๿]+$/.test(w) && letters.every((l) => w.includes(l)));
     // Bonus letter: only on 2-letter rounds (chance forced to 1 here); optional, ×1.25 when used.
@@ -171,7 +177,7 @@ async function main() {
   assert.strictEqual(f.scoreboard[0].id, host.id);
   assert.strictEqual(f.scoreboard[0].total, totals[0]);
   assert.ok(f.gameMvp && f.gameMvp.word);
-  console.log(`rounds with a vowel: ${vowelRounds}/5`);
+  console.log(`rounds with a vowel or tone mark: ${vowelRounds}/5`);
   console.log('final:', f.scoreboard.map((p) => `${p.name}=${p.total}`).join(' '), 'game MVP:', f.gameMvp.word);
 
   // back to lobby and play again resets
@@ -184,11 +190,14 @@ async function main() {
   assert.strictEqual((await post('action', { ...host, type: 'scoring', scoring: 'nope' })).ok, false, 'unknown scoring refused');
   assert.ok((await post('action', { ...host, type: 'scoring', scoring: 'best' })).ok);
   await waitFor(() => st[1].scoring === 'best');
+  assert.ok((await post('action', { ...host, type: 'letters', types: [] })).ok);
+  await waitFor(() => st[1].letterTypes.join() === 'consonant');
   assert.ok((await post('action', { ...host, type: 'start' })).ok);
   const bestTotals = new Map();
   for (let round = 1; round <= 5; round++) {
     const s = await waitFor(() => st[0].phase === 'playing' && st[0].round === round && st[0]);
     const letters = s.letters;
+    assert.ok(letters.every((l) => dict.typeOf(l) === 'consonant'), 'consonants only');
     const answers = words.filter((w) => /^[฀-๿]+$/.test(w) && letters.every((l) => w.includes(l)));
     // A sends a short and a long word; B sends one of A's words (shared, no bonus in this mode).
     const byLen = [...answers].sort((x, y) => dict.wordLength(x) - dict.wordLength(y));

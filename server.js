@@ -147,7 +147,7 @@ async function handleApi(req, res, route) {
         const r = room.submit(p, body.word);
         return send(res, 200, r);
       }
-      case 'mode': err = room.setMode(p, body.mode); break;
+      case 'letters': err = room.setLetterTypes(p, body.types); break;
       case 'scoring': err = room.setScoring(p, body.scoring); break;
       case 'start': err = room.start(p); break;
       case 'skip': err = room.skip(p); break;

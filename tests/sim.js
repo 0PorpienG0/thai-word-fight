@@ -22,6 +22,8 @@ assert.deepStrictEqual([...dict.uncommonLetters].sort(), [...'ฉซญฐณถ
   for (let i = 0; i < 40; i++) {
     const h = dict.makePuzzle(2 + (i % 2), all, new Set(), 'hard');
     assert.strictEqual(h.letters.filter(dict.isUncommon).length, 1, 'hard puzzle has exactly one uncommon letter');
+    const ans = dict.list.filter((w) => dict.containsAll(w, h.letters));
+    assert.ok(ans.length >= config.MIN_SOLUTIONS && ans.filter(dict.isEveryday).length >= config.MIN_EVERYDAY_SOLUTIONS, 'enough everyday answers');
     assert.ok(h.letters.filter((l) => dict.typeOf(l) === 'tone').length <= 1, 'at most one mark');
   }
   let withUncommon = 0;
@@ -31,6 +33,10 @@ assert.deepStrictEqual([...dict.uncommonLetters].sort(), [...'ฉซญฐณถ
     withUncommon += m.uncommon.length;
   }
   assert.ok(withUncommon > 70 && withUncommon < 130, 'medium: about half the rounds get an uncommon letter (' + withUncommon + '/200)');
+  // The uncommon letter is weighted by word count across all types: marks (๊ ๋ ็) are only ~8% of the pool.
+  let marks = 0;
+  for (let i = 0; i < 400; i++) marks += dict.typeOf(dict.makePuzzle(2, all, new Set(), 'hard').uncommon[0]) === 'tone' ? 1 : 0;
+  assert.ok(marks < 70, 'hard: uncommon marks follow word counts (' + marks + '/400)');
 }
 
 const server = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
@@ -229,7 +235,8 @@ async function main() {
     const answers = words.filter((w) => /^[฀-๿]+$/.test(w) && letters.every((l) => w.includes(l)));
     // A sends a short and a long word; B sends one of A's words (shared, no bonus in this mode).
     const byLen = [...answers].sort((x, y) => dict.wordLength(x) - dict.wordLength(y));
-    const picks = [byLen[0], byLen[byLen.length - 1]];
+    // Round 5: nobody answers, so the reveal shows an example everyday answer.
+    const picks = round === 5 ? [] : [byLen[0], byLen[byLen.length - 1]];
     for (const w of picks) {
       const r = await post('action', { ...host, type: 'submit', word: w });
       assert.ok(r.ok, 'valid ' + w);
@@ -240,13 +247,20 @@ async function main() {
       if (r.entry.bonus) mult *= config.BONUS_LETTER_MULTIPLIER;
       assert.strictEqual(r.entry.points, Math.round((sw.base * mult) / 5) * 5, 'best-mode points for ' + w);
     }
-    assert.ok((await post('action', { ...b, type: 'submit', word: picks[0] })).ok);
+    if (picks.length) assert.ok((await post('action', { ...b, type: 'submit', word: picks[0] })).ok);
 
     const rv = await waitFor(() => (st[1].phase === 'reveal' || st[1].phase === 'final') && st[1].result && st[1].result.round === round && st[1]);
     const r = rv.result;
     assert.strictEqual(r.scoring, 'best');
     const pa = r.players.find((p) => p.id === host.id);
     const pb = r.players.find((p) => p.id === b.id);
+    if (!picks.length) {
+      assert.ok(!r.mvp && r.players.every((p) => p.score === 0), 'nobody scored');
+      assert.ok(r.example && dict.isEveryday(r.example) && dict.has(r.example) && letters.every((l) => r.example.includes(l)), 'example answer: ' + r.example);
+      console.log(`best round ${round}: ${letters.join('+')} nobody answered, example ${r.example}`);
+      continue;
+    }
+    assert.strictEqual(r.example, null, 'no example when someone scored');
     const top = Math.max(...pa.words.map((w) => w.points));
     assert.strictEqual(pa.score, top, 'round score = best word only');
     assert.strictEqual(pa.words.filter((w) => w.best).length, 1, 'exactly one best word');

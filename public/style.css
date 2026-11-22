@@ -592,6 +592,9 @@ input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px
 .mvp-card > *:not(.rays) { position: relative; }
 .mvp-trophy { width: 72px; height: 72px; margin: 0 auto; border-radius: 24px; display: grid; place-items: center; color: #2a1300; background: linear-gradient(180deg, #ffe680, var(--gold)); box-shadow: 0 6px 0 #b45309; animation: bob 2.6s ease-in-out infinite; }
 .mvp-trophy .i { width: 38px; height: 38px; stroke-width: 2; }
+.example { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--panel-line); }
+.example-label { display: block; font-size: 13px; font-weight: 600; letter-spacing: .04em; color: var(--text-2); }
+.example .w { font-family: var(--font-letter); margin-top: 4px; }
 .mvp-label { display: block; font-family: var(--font-display); color: var(--gold); font-size: 14px; font-weight: 700; letter-spacing: .14em; margin-top: 16px; }
 .mvp-card .w, .mvp .w {
   font-size: 46px; font-weight: 700; overflow-wrap: anywhere; text-wrap: balance; line-height: 1.25; margin: 6px 0 8px;

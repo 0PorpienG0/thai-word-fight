@@ -810,7 +810,8 @@
         ? `<div class="rays"></div><div class="mvp-trophy">${icon('trophy')}</div><span class="mvp-label">MVP WORD OF THE ROUND</span><div class="w" style="${fitWord(r.mvp.word, 46)}">${esc(r.mvp.word)}</div>
            <div class="mvp-meta">${avatar(r.mvp.playerName)}<span>${esc(r.mvp.playerName)}</span><span class="mvp-pts">${r.mvp.points} pts</span></div>
            ${r.mvp.bonus ? `<span class="mvp-bonus">MVP BONUS +${r.mvp.bonus}</span>` : ''}`
-        : `<div class="mvp-trophy">${icon('trophy')}</div><span class="mvp-label">NO MVP</span><div class="sub" style="margin-top:8px">Nobody sent a word this round</div>`,
+        : `<div class="mvp-trophy">${icon('trophy')}</div><span class="mvp-label">NO MVP</span><div class="sub" style="margin-top:8px">Nobody sent a word this round</div>
+           ${r.example ? `<div class="example"><span class="example-label">One answer was</span><div class="w" style="${fitWord(r.example, 46)}">${esc(r.example)}</div></div>` : ''}`,
     });
     const mvpIdx = cards.length - 1;
     cards.push({ cls: 'standings-card', standings: true, weight: 1.6, html: standingsHtml(r) });

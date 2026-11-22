@@ -19,8 +19,12 @@ module.exports = {
     if (round <= 3) return 2;
     return Math.random() < 0.5 ? 2 : 3;
   },
-  // A puzzle must have at least this many dictionary answers.
+  // A puzzle must have at least this many dictionary answers,
   MIN_SOLUTIONS: 30,
+  // and at least this many everyday answers (common rarity level, up to EVERYDAY_MAX_LENGTH letters).
+  // When nobody finds a word, the reveal shows one of these as an example answer.
+  MIN_EVERYDAY_SOLUTIONS: 10,
+  EVERYDAY_MAX_LENGTH: 6,
 
   // Total scoring: points by word length (index = length). 10+ uses the last value (capped).
   LENGTH_POINTS: [0, 0, 20, 30, 45, 60, 80, 100, 120, 145, 170],
@@ -48,7 +52,7 @@ module.exports = {
   // easy = plain draw from real words (common letters come up more often);
   // medium = MEDIUM_UNCOMMON_CHANCE of rounds get exactly one uncommon letter, the rest use common letters only;
   // hard = every round has exactly one uncommon letter. The other letters (and any bonus letter) are common.
-  // The uncommon letter's type is picked evenly from the types turned on.
+  // The uncommon letter is drawn from all types turned on together, weighted by how many words use it.
   DIFFICULTIES: ['easy', 'medium', 'hard'],
   UNCOMMON_BELOW: 10000,
   MEDIUM_UNCOMMON_CHANCE: 0.5,

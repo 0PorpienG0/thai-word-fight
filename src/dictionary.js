@@ -60,25 +60,31 @@ const LETTER_WORDS = new Map([...WORDS_WITH].map(([c, ws]) => [c, ws.length]));
 const UNCOMMON = new Set([...LETTER_WORDS].filter(([, n]) => n < config.UNCOMMON_BELOW).map(([c]) => c));
 const isUncommon = (c) => UNCOMMON.has(c);
 
-// One uncommon letter: its type picked evenly from the types turned on, then the letter weighted by
-// how many words use it (ผ ~5× more often than ฮ).
+// One uncommon letter from the types turned on, weighted by how many words use it (ผ ~5× more often than ฮ).
 function pickUncommon(types) {
-  const type = pick(types.filter((t) => [...UNCOMMON].some((c) => typeOf(c) === t)));
-  const cands = [...UNCOMMON].filter((c) => typeOf(c) === type);
+  const cands = [...UNCOMMON].filter((c) => types.includes(typeOf(c)));
   let r = Math.random() * cands.reduce((s, c) => s + LETTER_WORDS.get(c), 0);
   for (const c of cands) if ((r -= LETTER_WORDS.get(c)) < 0) return c;
   return cands[cands.length - 1];
 }
 
-const answerCounts = new Map(); // letter set → answer count (the same sets come up again and again)
-function countSolutions(letters) {
+// Everyday words: common rarity level and short. Puzzles need enough of them to be fair.
+const isEveryday = (w) => !dict.level.get(w) && wordLength(w) <= config.EVERYDAY_MAX_LENGTH;
+const answerCounts = new Map(); // letter set → counts (the same sets come up again and again)
+function countAnswers(letters) {
   const key = [...letters].sort().join('');
   if (answerCounts.has(key)) return answerCounts.get(key);
-  let n = 0;
-  for (const w of wordsWith(letters)) if (containsAll(w, letters)) n++;
+  let all = 0, everyday = 0;
+  for (const w of wordsWith(letters)) if (containsAll(w, letters)) { all++; if (isEveryday(w)) everyday++; }
   if (answerCounts.size > 200000) answerCounts.clear();
-  answerCounts.set(key, n);
-  return n;
+  answerCounts.set(key, { all, everyday });
+  return { all, everyday };
+}
+
+// A random everyday answer, shown on the reveal when nobody found a word.
+function exampleAnswer(letters) {
+  const pool = wordsWith(letters).filter((w) => isEveryday(w) && containsAll(w, letters));
+  return pool.length ? pick(pool) : null;
 }
 
 // Optional bonus letter for a 2-letter puzzle: taken from a real answer so enough words use all three.
@@ -120,7 +126,7 @@ function uncommonRule(difficulty) {
 
 // types: letter types turned on (always includes 'consonant'). Letters are taken from a real word,
 // so common letters come up more often and a puzzle is always solvable; then there must be enough answers.
-// In a 'one' puzzle the uncommon letter comes from pickUncommon.
+// In a 'one' puzzle the uncommon letter comes from pickUncommon (weighted across all types turned on).
 function makePuzzle(count, types = ['consonant'], avoidKeys = new Set(), difficulty = 'easy') {
   types = config.LETTER_TYPES.filter((t) => t === 'consonant' || types.includes(t));
   const rule = uncommonRule(difficulty);
@@ -149,19 +155,19 @@ function makePuzzle(count, types = ['consonant'], avoidKeys = new Set(), difficu
       const final = [...letters.filter((l) => POOLS.consonant.has(l)), ...shuffle(letters.filter((l) => !POOLS.consonant.has(l)))];
       const key = [...final].sort().join('');
       if (avoidKeys.has(key)) continue;
-      const solutions = countSolutions(final);
-      if (solutions >= config.MIN_SOLUTIONS) {
+      const { all: solutions, everyday } = countAnswers(final);
+      if (solutions >= config.MIN_SOLUTIONS && everyday >= config.MIN_EVERYDAY_SOLUTIONS) {
         const bonus = count === 2 && Math.random() < config.BONUS_LETTER_CHANCE ? pickBonus(final, types, rule !== 'any') : null;
-        return { letters: final, key, solutions, bonus, uncommon: final.filter(isUncommon) };
+        return { letters: final, key, solutions, everyday, bonus, uncommon: final.filter(isUncommon) };
       }
     }
   }
-  // Last resort: a plain puzzle beats a broken round.
+  // Last resort (very rare, e.g. ฮ + two common consonants): a plain puzzle beats a broken round.
   if (difficulty !== 'easy') return makePuzzle(count, types, avoidKeys, 'easy');
   throw new Error('Could not generate a puzzle');
 }
 
 module.exports = {
-  normalize, has, scoreWord, containsAll, makePuzzle, typeOf, isUncommon, wordLength,
+  normalize, has, scoreWord, containsAll, makePuzzle, exampleAnswer, isEveryday, typeOf, isUncommon, wordLength,
   uncommonLetters: [...UNCOMMON], size: dict.set.size, list: dict.list,
 };

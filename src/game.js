@@ -301,6 +301,8 @@ class Room {
       scoring: this.scoring,
       players: rows,
       mvp: mvp && { word: mvp.word, points: mvp.points, playerName: mvp.playerName, bonus: mvpBonus },
+      // Nobody found a word: show one everyday answer so the round isn't a mystery.
+      example: mvp ? null : dict.exampleAnswer(this.puzzle.letters),
     };
   }
 

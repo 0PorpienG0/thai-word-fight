@@ -3,6 +3,10 @@
   const VOWELS = new Set(['า', 'ิ', 'ี', 'ึ', 'ื', 'ุ', 'ู', 'เ', 'แ', 'โ', 'ไ', 'ะ', 'ั', 'ำ']);
   const ABOVE = new Set(['ิ', 'ี', 'ึ', 'ื', 'ั', '่', '้', '๊', '๋']);
   const TONES = new Set(['่', '้', '๊', '๋']);
+  const SCORING_DESC = {
+    total: 'Every word you find adds to your score.',
+    best: 'Only your best word each round counts. Longer words score more.',
+  };
   const BELOW = new Set(['ุ', 'ู']);
 
   let creds = null; // {code, id, token}
@@ -395,7 +399,20 @@
     cur.has(b.dataset.type) ? cur.delete(b.dataset.type) : cur.add(b.dataset.type);
     action('letters', { types: [...cur] });
   }));
-  document.querySelectorAll('[data-scoring]').forEach((b) => (b.onclick = () => action('scoring', { scoring: b.dataset.scoring })));
+  document.querySelectorAll('[data-scoring]').forEach((b) => (b.onclick = () => {
+    if (b.getAttribute('aria-checked') !== 'true') action('scoring', { scoring: b.dataset.scoring });
+  }));
+  // Radio group keys: arrows move the choice.
+  document.querySelector('.segmented').addEventListener('keydown', (e) => {
+    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+    const btns = [...e.currentTarget.querySelectorAll('[data-scoring]')];
+    const i = btns.indexOf(document.activeElement);
+    if (i < 0 || btns[i].disabled) return;
+    e.preventDefault();
+    const next = btns[(i + (e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 1) + btns.length) % btns.length];
+    next.focus();
+    next.click();
+  });
   // Host buttons: one request at a time, and say so if the server can't be reached.
   const hostButton = (btn, type) => (btn.onclick = async () => {
     if (btn.disabled) return;
@@ -530,12 +547,19 @@
       .map((p) => `<li class="${p.online ? '' : 'offline'} ${p.id === state.meId ? 'me' : ''} ${seen.has(p.id) ? '' : 'new'}">${avatar(p.name)}<span class="name">${esc(p.name)}</span>${p.host ? `<span class="host-ico" title="Host">${icon('crown')}</span>` : ''}${kickBtn(p)}</li>`)
       .join(''));
     state.scoreboard.forEach((p) => seen.add(p.id));
-    document.querySelectorAll('.mode').forEach((b) => {
-      const on = b.dataset.type ? (state.letterTypes || ['consonant']).includes(b.dataset.type) : b.dataset.scoring === (state.scoring || 'total');
-      b.classList.toggle('active', on);
-      b.setAttribute('aria-checked', on);
-      b.disabled = !isHost() || b.dataset.type === 'consonant';
+    const types = state.letterTypes || ['consonant'];
+    document.querySelectorAll('.toggle[data-type]').forEach((b) => {
+      b.setAttribute('aria-pressed', types.includes(b.dataset.type));
+      b.disabled = !isHost();
     });
+    const scoring = state.scoring || 'total';
+    document.querySelectorAll('[data-scoring]').forEach((b) => {
+      b.setAttribute('aria-checked', b.dataset.scoring === scoring);
+      b.tabIndex = b.dataset.scoring === scoring ? 0 : -1;
+      b.disabled = !isHost();
+    });
+    $('scoring-desc').textContent = SCORING_DESC[scoring];
+    $('settings-note').hidden = isHost();
     $('btn-start').hidden = !isHost();
     $('lobby-wait').hidden = isHost();
     revealedKey = null;

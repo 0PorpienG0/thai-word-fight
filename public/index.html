@@ -54,20 +54,34 @@
       <ul id="lobby-players" class="player-grid"></ul>
     </div>
 
-    <div class="panel">
-      <div class="block-head"><h3>Letters</h3></div>
-      <div class="modes three" role="group" aria-label="Letter types">
-        <button data-type="consonant" class="mode" role="checkbox"><span class="mode-ico">กข</span><b>Consonants</b><small>always on</small></button>
-        <button data-type="vowel" class="mode" role="checkbox"><span class="mode-ico">กา</span><b>Vowels</b><small>e.g. า เ ไ</small></button>
-        <button data-type="tone" class="mode" role="checkbox"><span class="mode-ico">ก่</span><b>Tone marks</b><small>e.g. ก่ ก้ ก๊ ก๋</small></button>
-      </div>
-    </div>
+    <div class="panel settings">
+      <div class="block-head"><h3>Game settings</h3><span id="settings-note" class="settings-note">Only the host can change these</span></div>
 
-    <div class="panel">
-      <div class="block-head"><h3>Scoring</h3></div>
-      <div class="modes" role="radiogroup">
-        <button data-scoring="total" class="mode" role="radio"><span class="mode-ico">Σ</span><b>Total</b><small>every word adds up</small></button>
-        <button data-scoring="best" class="mode" role="radio"><span class="mode-ico">★</span><b>Best word</b><small>only your best word counts · longer = more</small></button>
+      <div class="setting">
+        <div class="setting-head"><span class="setting-label" id="letters-label">Letters</span><span class="setting-hint">Puzzles mix the types you turn on</span></div>
+        <div class="toggles" role="group" aria-labelledby="letters-label">
+          <button type="button" class="toggle" data-type="consonant" aria-pressed="true" aria-describedby="cons-locked">
+            <span class="tg-key">กข</span><span class="tg-name">Consonants</span>
+            <svg class="i tg-mark" aria-hidden="true"><use href="#i-lock"/></svg><span id="cons-locked" class="sr-only">Always on</span>
+          </button>
+          <button type="button" class="toggle" data-type="vowel" aria-pressed="false">
+            <span class="tg-key">กา</span><span class="tg-name">Vowels</span>
+            <svg class="i tg-mark" aria-hidden="true"><use href="#i-check"/></svg>
+          </button>
+          <button type="button" class="toggle" data-type="tone" aria-pressed="false">
+            <span class="tg-key">ก่</span><span class="tg-name">Tones</span>
+            <svg class="i tg-mark" aria-hidden="true"><use href="#i-check"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="setting">
+        <div class="setting-head"><span class="setting-label" id="scoring-label">Scoring</span></div>
+        <div class="segmented" role="radiogroup" aria-labelledby="scoring-label" aria-describedby="scoring-desc">
+          <button type="button" role="radio" data-scoring="total" aria-checked="true">Total</button>
+          <button type="button" role="radio" data-scoring="best" aria-checked="false">Best word</button>
+        </div>
+        <p id="scoring-desc" class="setting-desc" aria-live="polite"></p>
       </div>
     </div>
 
@@ -166,6 +180,8 @@
     <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.7V17c0 .6-.5 1-1 1.2C7.8 18.8 7 20.2 7 22"/><path d="M14 14.7V17c0 .6.5 1 1 1.2 1.2.6 2 2 2 3.8"/><path d="M18 2H6v7a6 6 0 0 0 12 0z"/></symbol>
     <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
     <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></symbol>
   </svg>
   <script src="/app.js"></script>

@@ -100,10 +100,16 @@
     'เฉพาะหัวห้องเตะผู้เล่นได้': 'Only the host can remove players.',
     'ไม่พบผู้เล่นนี้': 'That player is no longer here.',
     'เตะตัวเองไม่ได้ ใช้ปุ่มออกจากห้องแทน': 'Use Leave room to leave.',
+    'เปลี่ยนคำแบนได้เฉพาะหัวห้องในห้องรอ': 'Only the host can change banned words, in the lobby.',
+    'รายการคำแบนไม่ถูกต้อง': 'Invalid banned list.',
+    'คำนี้ถูกแบน': 'Banned word',
   };
   const en = (msg) => {
     if (!msg) return 'Something went wrong';
     if (ERRORS[msg]) return ERRORS[msg];
+    if (/^คำแบนต้องเป็นตัวอักษรไทย/.test(msg)) return 'Banned words must be Thai letters, up to 30 characters.';
+    const lim = /^แบนได้ไม่เกิน (\d+) คำ$/.exec(msg);
+    if (lim) return `You can ban up to ${lim[1]} words.`;
     const m = /^ขาดตัว (.+)$/.exec(msg);
     if (m) return 'Missing ' + m[1].split(' ').join(' + ');
     return msg;
@@ -411,6 +417,39 @@
   document.querySelectorAll('[data-difficulty]').forEach((b) => (b.onclick = () => {
     if (b.getAttribute('aria-checked') !== 'true') action('difficulty', { difficulty: b.dataset.difficulty });
   }));
+  // Banned words: the host sends the whole new list; the server checks and normalizes it.
+  const setBanned = async (words) => {
+    $('banned-error').textContent = '';
+    let r;
+    try {
+      r = await action('banned', { words });
+    } catch {
+      r = { error: 'Could not reach the server' };
+    }
+    if (r && r.error) $('banned-error').textContent = en(r.error);
+    return !(r && r.error);
+  };
+  $('banned-toggle').onclick = () => {
+    const open = $('banned-toggle').getAttribute('aria-expanded') !== 'true';
+    $('banned-toggle').setAttribute('aria-expanded', open);
+    $('banned-body').hidden = !open;
+  };
+  $('banned-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const input = $('banned-input');
+    const w = input.value.normalize('NFC').replace(/\s+/g, '');
+    if (!w || !isHost()) return;
+    const cur = state.bannedWords || [];
+    if (cur.includes(w)) { input.value = ''; return; }
+    if (await setBanned([...cur, w])) input.value = '';
+    input.focus();
+  };
+  $('banned-list').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-ban]');
+    if (b && isHost()) setBanned((state.bannedWords || []).filter((w) => w !== b.dataset.ban));
+  });
+  $('banned-reset').onclick = () => isHost() && setBanned(state.defaultBannedWords || []);
+  $('banned-clear').onclick = () => isHost() && setBanned([]);
   // Radio group keys: arrows move the choice.
   document.querySelectorAll('.segmented').forEach((g) => g.addEventListener('keydown', (e) => {
     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
@@ -536,8 +575,24 @@
   // ---------- render ----------
   function isHost() { return state && state.hostId === state.meId; }
 
+  // Banned words: editable chips in the lobby panel (host only), plus a small read-only strip while playing.
+  function renderBanned() {
+    const words = state.bannedWords || [];
+    const host = isHost();
+    $('banned-count').textContent = words.length;
+    setHtml($('banned-list'), words.length
+      ? words.map((w) => `<li class="${host ? '' : 'ro'}"><span>${esc(w)}</span>${host ? `<button type="button" data-ban="${esc(w)}" aria-label="Remove ${esc(w)}">${icon('x')}</button>` : ''}</li>`).join('')
+      : '<li class="ban-empty">No banned words</li>');
+    $('banned-form').hidden = !host;
+    $('banned-actions').hidden = !host;
+    const strip = $('banned-strip');
+    strip.hidden = !words.length;
+    setHtml(strip, words.length ? `<span>Banned:</span>${words.map((w) => `<span class="ban">${esc(w)}</span>`).join('')}` : '');
+  }
+
   function render() {
     const s = state;
+    renderBanned();
     if (s.phase === 'lobby') return renderLobby();
     if (s.phase === 'final') return renderFinal();
     renderGame();

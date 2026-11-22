@@ -93,6 +93,27 @@
         </div>
         <p id="difficulty-desc" class="setting-desc" aria-live="polite"></p>
       </div>
+
+      <div class="setting">
+        <button type="button" id="banned-toggle" class="disclosure" aria-expanded="false" aria-controls="banned-body">
+          <span class="setting-label">Banned words</span>
+          <span id="banned-count" class="count-pill">0</span>
+          <svg class="i disc-caret" aria-hidden="true"><use href="#i-chevron"/></svg>
+        </button>
+        <div id="banned-body" hidden>
+          <p class="setting-desc">Any word that contains one of these is refused.</p>
+          <form id="banned-form" class="banned-form" autocomplete="off">
+            <input id="banned-input" lang="th" maxlength="30" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Type a word…" aria-label="Word to ban">
+            <button type="submit" class="btn small">Add</button>
+          </form>
+          <ul id="banned-list" class="ban-chips" aria-label="Banned words"></ul>
+          <div id="banned-actions" class="banned-actions">
+            <button type="button" id="banned-reset" class="btn ghost small">Reset to default</button>
+            <button type="button" id="banned-clear" class="btn ghost small">Clear all</button>
+          </div>
+          <p id="banned-error" class="error banned-error" role="alert"></p>
+        </div>
+      </div>
     </div>
 
     <div class="sticky-cta">
@@ -129,6 +150,7 @@
           <div id="floats" class="floats" aria-hidden="true"></div>
         </form>
         <p id="feedback" class="feedback" aria-live="polite"></p>
+        <p id="banned-strip" class="banned-strip" hidden></p>
         <div class="mywords-head">
           <span class="mw-label">My words <b id="my-count">0</b></span>
           <span class="mw-points"><span id="my-points-label"></span><b id="my-points">0</b> pts</span>
@@ -191,6 +213,7 @@
     <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
     <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></symbol>
   </svg>

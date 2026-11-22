@@ -114,6 +114,35 @@ async function main() {
   // Consonants stay on even when not sent.
   assert.ok((await post('action', { ...host, type: 'letters', types: ['tone', 'vowel'] })).ok);
   await waitFor(() => st[1].letterTypes && st[1].letterTypes.join() === 'consonant,vowel,tone');
+
+  // Banned words: a new room starts with the default list; only the host edits it, in the lobby.
+  assert.deepStrictEqual(st[1].bannedWords, config.DEFAULT_BANNED_WORDS, 'new room starts with the default banned words');
+  assert.strictEqual((await post('action', { ...b, type: 'banned', words: [] })).ok, false, 'non-host cannot change banned words');
+  assert.strictEqual((await post('action', { ...host, type: 'banned', words: 'x' })).ok, false, 'banned list must be an array');
+  assert.strictEqual((await post('action', { ...host, type: 'banned', words: ['abc'] })).ok, false, 'banned word must be Thai');
+  assert.strictEqual((await post('action', { ...host, type: 'banned', words: ['กข1'] })).ok, false, 'digits refused');
+  assert.strictEqual((await post('action', { ...host, type: 'banned', words: ['ก'.repeat(config.MAX_BANNED_LENGTH + 1)] })).ok, false, 'too long refused');
+  assert.strictEqual((await post('action', { ...host, type: 'banned', words: Array.from({ length: config.MAX_BANNED_WORDS + 1 }, (_, i) => 'ก' + 'ข'.repeat(i + 1)) })).ok, false, 'too many refused');
+  assert.deepStrictEqual(st[1].bannedWords, config.DEFAULT_BANNED_WORDS, 'refused edits change nothing');
+  assert.ok((await post('action', { ...host, type: 'banned', words: [' ประเทศ ', 'ประเทศ', 'กฎ'] })).ok);
+  await waitFor(() => st[1].bannedWords.join() === 'ประเทศ,กฎ');
+  // Banned words refuse any word that contains them (checked against the dictionary and the puzzle letters).
+  {
+    const room = Object.assign(Object.create(require('../src/game').Room.prototype), {
+      phase: 'playing', bannedWords: ['กฎ'], scoring: 'total', puzzle: { letters: ['ก', 'ห'], bonus: null }, changed() {},
+    });
+    const p = { words: [] };
+    assert.deepStrictEqual(room.submit(p, 'กฎหมาย'), { ok: false, error: 'คำนี้ถูกแบน', banned: true }, 'contains a banned word');
+    assert.strictEqual(p.words.length, 0, 'banned word is not scored');
+    room.bannedWords = [];
+    assert.ok(room.submit(p, 'กฎหมาย').ok, 'allowed once the ban is lifted');
+  }
+  // Reset to default and clear are just lists; then clear it so the games below draw from the whole dictionary.
+  assert.ok((await post('action', { ...host, type: 'banned', words: config.DEFAULT_BANNED_WORDS })).ok);
+  await waitFor(() => st[1].bannedWords.join() === config.DEFAULT_BANNED_WORDS.join());
+  assert.ok((await post('action', { ...host, type: 'banned', words: [] })).ok);
+  await waitFor(() => st[1].bannedWords.length === 0);
+  console.log('banned words OK');
   assert.ok((await post('action', { ...host, type: 'start' })).ok);
 
   const totals = [0, 0, 0];
@@ -168,7 +197,7 @@ async function main() {
     // A submits 4 words, B 1 (shared with A), C none + junk
     for (const w of answers.slice(0, 4)) {
       const r = await post('action', { ...host, type: 'submit', word: w });
-      assert.ok(r.ok, 'valid ' + w);
+      assert.ok(r.ok, 'valid ' + w + ' (' + r.error + ')');
       const base = dict.scoreWord(w).base * (letters.length === 3 ? config.THREE_LETTER_MULTIPLIER : 1);
       const usesBonus = !!s.bonus && w.includes(s.bonus);
       assert.strictEqual(r.entry.bonus, usesBonus);

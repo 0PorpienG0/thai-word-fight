@@ -67,6 +67,12 @@ module.exports = {
   // ื โ ำ sit just under the uncommon line and would otherwise fill a third of Hard rounds.
   LETTER_WEIGHT: { '็': 0.5, '๊': 0.5, 'ื': 0.6, 'โ': 0.6, 'ำ': 0.6 },
 
+  // Banned words: a submitted word that contains any of these is refused. A new room starts with the default
+  // list; the host can remove, add, reset or clear it in the lobby.
+  DEFAULT_BANNED_WORDS: ['น้ำ', 'การ', 'ความ', 'ประเทศ', 'จังหวัด', 'หนังสือ'],
+  MAX_BANNED_WORDS: 30,
+  MAX_BANNED_LENGTH: 30,
+
   THREE_LETTER_MULTIPLIER: 1.25,
 
   // 2-letter rounds may get an optional bonus letter: words that also use it score ×BONUS_LETTER_MULTIPLIER.

@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const config = require('./config');
 const dict = require('./dictionary');
+const { THAI_ONLY } = require('./thai');
 
 // How long a disconnected host keeps the host role (page reload, brief signal loss).
 const HOST_GRACE_MS = Number(process.env.HOST_GRACE_SECONDS || 10) * 1000;
@@ -20,6 +21,7 @@ class Room {
     this.letterTypes = ['consonant']; // consonants always; host can add 'vowel' and 'tone'
     this.scoring = 'total'; // 'total' = all words add up, 'best' = only each player's best word counts
     this.difficulty = 'easy'; // 'easy' | 'medium' | 'hard': how often a round gets one uncommon letter
+    this.bannedWords = config.DEFAULT_BANNED_WORDS.map(dict.normalize); // a word containing any of these is refused
     this.hostId = null;
     this.players = new Map();
     this.phase = 'lobby';
@@ -144,6 +146,22 @@ class Room {
     this.changed();
   }
 
+  // Replace the whole banned list (the client sends the list it wants; reset/clear are just lists too).
+  // Words are normalized like submitted words, must be Thai only, and duplicates are dropped.
+  setBannedWords(p, words) {
+    if (p.id !== this.hostId || this.phase !== 'lobby') return 'เปลี่ยนคำแบนได้เฉพาะหัวห้องในห้องรอ';
+    if (!Array.isArray(words)) return 'รายการคำแบนไม่ถูกต้อง';
+    const list = [];
+    for (const raw of words) {
+      const w = dict.normalize(raw);
+      if (!w || w.length > config.MAX_BANNED_LENGTH || !THAI_ONLY.test(w)) return 'คำแบนต้องเป็นตัวอักษรไทยยาวไม่เกิน ' + config.MAX_BANNED_LENGTH + ' ตัว';
+      if (!list.includes(w)) list.push(w);
+    }
+    if (list.length > config.MAX_BANNED_WORDS) return 'แบนได้ไม่เกิน ' + config.MAX_BANNED_WORDS + ' คำ';
+    this.bannedWords = list;
+    this.changed();
+  }
+
   start(p) {
     if (p.id !== this.hostId) return 'เฉพาะหัวห้องกดเริ่มได้';
     if (this.phase !== 'lobby' && this.phase !== 'final') return 'เกมกำลังเล่นอยู่';
@@ -253,6 +271,7 @@ class Room {
     const missing = this.puzzle.letters.filter((l) => !word.includes(l));
     if (missing.length) return { ok: false, error: 'ขาดตัว ' + missing.join(' ') };
     if (!dict.has(word)) return { ok: false, error: 'ไม่มีในพจนานุกรม' };
+    if (this.bannedWords.some((b) => word.includes(b))) return { ok: false, error: 'คำนี้ถูกแบน', banned: true };
 
     const s = dict.scoreWord(word, this.scoring);
     let mult = this.puzzle.letters.length >= 3 ? config.THREE_LETTER_MULTIPLIER : 1;
@@ -346,6 +365,9 @@ class Room {
       letterTypes: this.letterTypes,
       scoring: this.scoring,
       difficulty: this.difficulty,
+      bannedWords: this.bannedWords,
+      defaultBannedWords: config.DEFAULT_BANNED_WORDS,
+      maxBannedWords: config.MAX_BANNED_WORDS,
       phase: this.phase,
       round: this.round,
       rounds: config.ROUNDS,

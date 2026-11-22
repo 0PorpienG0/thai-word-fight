@@ -149,6 +149,7 @@ async function handleApi(req, res, route) {
       }
       case 'letters': err = room.setLetterTypes(p, body.types); break;
       case 'scoring': err = room.setScoring(p, body.scoring); break;
+      case 'difficulty': err = room.setDifficulty(p, body.difficulty); break;
       case 'start': err = room.start(p); break;
       case 'skip': err = room.skip(p); break;
       case 'lobby': err = room.backToLobby(p); break;

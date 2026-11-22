@@ -19,6 +19,7 @@ class Room {
     this.onChange = onChange; // called whenever clients should get fresh state
     this.letterTypes = ['consonant']; // consonants always; host can add 'vowel' and 'tone'
     this.scoring = 'total'; // 'total' = all words add up, 'best' = only each player's best word counts
+    this.difficulty = 'easy'; // 'easy' | 'medium' | 'hard': how often a round gets one uncommon letter
     this.hostId = null;
     this.players = new Map();
     this.phase = 'lobby';
@@ -136,6 +137,13 @@ class Room {
     this.changed();
   }
 
+  setDifficulty(p, difficulty) {
+    if (p.id !== this.hostId || this.phase !== 'lobby') return 'เปลี่ยนโหมดได้เฉพาะหัวห้องในห้องรอ';
+    if (!config.DIFFICULTIES.includes(difficulty)) return 'โหมดไม่ถูกต้อง';
+    this.difficulty = difficulty;
+    this.changed();
+  }
+
   start(p) {
     if (p.id !== this.hostId) return 'เฉพาะหัวห้องกดเริ่มได้';
     if (this.phase !== 'lobby' && this.phase !== 'final') return 'เกมกำลังเล่นอยู่';
@@ -171,7 +179,7 @@ class Room {
   nextRound() {
     this.round++;
     const count = config.lettersForRound(this.round);
-    this.puzzle = dict.makePuzzle(count, this.letterTypes, this.usedKeys);
+    this.puzzle = dict.makePuzzle(count, this.letterTypes, this.usedKeys, this.difficulty);
     this.usedKeys.add(this.puzzle.key);
     for (const pl of this.players.values()) pl.words = [];
     this.setPhase('countdown', config.COUNTDOWN_SECONDS, () => {
@@ -289,6 +297,7 @@ class Room {
       round: this.round,
       letters: this.puzzle.letters,
       bonus: this.puzzle.bonus,
+      uncommon: this.puzzle.uncommon,
       scoring: this.scoring,
       players: rows,
       mvp: mvp && { word: mvp.word, points: mvp.points, playerName: mvp.playerName, bonus: mvpBonus },
@@ -314,6 +323,7 @@ class Room {
       code: this.code,
       letterTypes: this.letterTypes,
       scoring: this.scoring,
+      difficulty: this.difficulty,
       phase: this.phase,
       round: this.round,
       rounds: config.ROUNDS,
@@ -326,6 +336,7 @@ class Room {
       letters: this.phase === 'countdown' ? null : this.puzzle && this.puzzle.letters,
       multiplier: this.puzzle && this.puzzle.letters.length >= 3 ? config.THREE_LETTER_MULTIPLIER : 1,
       bonus: this.phase === 'countdown' ? null : this.puzzle && this.puzzle.bonus,
+      uncommon: this.phase === 'countdown' ? null : this.puzzle && this.puzzle.uncommon,
       bonusMultiplier: config.BONUS_LETTER_MULTIPLIER,
       myWords: me ? me.words.map(({ word, points, rarity, bonus }) => ({ word, points, rarity, bonus })) : [],
     };

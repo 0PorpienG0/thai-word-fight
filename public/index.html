@@ -69,7 +69,7 @@
             <svg class="i tg-mark" aria-hidden="true"><use href="#i-check"/></svg>
           </button>
           <button type="button" class="toggle" data-type="tone" aria-pressed="false">
-            <span class="tg-key">ก่</span><span class="tg-name">Tones</span>
+            <span class="tg-key">ก่</span><span class="tg-name">Marks</span>
             <svg class="i tg-mark" aria-hidden="true"><use href="#i-check"/></svg>
           </button>
         </div>
@@ -82,6 +82,16 @@
           <button type="button" role="radio" data-scoring="best" aria-checked="false">Best word</button>
         </div>
         <p id="scoring-desc" class="setting-desc" aria-live="polite"></p>
+      </div>
+
+      <div class="setting">
+        <div class="setting-head"><span class="setting-label" id="difficulty-label">Difficulty</span></div>
+        <div class="segmented" role="radiogroup" aria-labelledby="difficulty-label" aria-describedby="difficulty-desc">
+          <button type="button" role="radio" data-difficulty="easy" aria-checked="true">Easy</button>
+          <button type="button" role="radio" data-difficulty="medium" aria-checked="false">Medium</button>
+          <button type="button" role="radio" data-difficulty="hard" aria-checked="false">Hard</button>
+        </div>
+        <p id="difficulty-desc" class="setting-desc" aria-live="polite"></p>
       </div>
     </div>
 

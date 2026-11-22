@@ -40,8 +40,18 @@ module.exports = {
   RARITY_BONUS: [0, 10, 20, 30],
 
   // Letter types the host can turn on. Consonants are always on; every puzzle has at least one.
-  // The other slots each pick a type from the ones turned on with equal chance (at most one tone mark).
+  // The other slots each pick a type from the ones turned on with equal chance (at most one mark).
+  // 'tone' is the Marks group: tone marks plus ็ and ์ (they sit on top of a letter, so one per puzzle).
   LETTER_TYPES: ['consonant', 'vowel', 'tone'],
+
+  // Difficulty: how often a puzzle gets one uncommon letter (a letter in fewer than UNCOMMON_BELOW words).
+  // easy = plain draw from real words (common letters come up more often);
+  // medium = MEDIUM_UNCOMMON_CHANCE of rounds get exactly one uncommon letter, the rest use common letters only;
+  // hard = every round has exactly one uncommon letter. The other letters (and any bonus letter) are common.
+  // The uncommon letter's type is picked evenly from the types turned on.
+  DIFFICULTIES: ['easy', 'medium', 'hard'],
+  UNCOMMON_BELOW: 10000,
+  MEDIUM_UNCOMMON_CHANCE: 0.5,
 
   THREE_LETTER_MULTIPLIER: 1.25,
 
@@ -57,7 +67,7 @@ module.exports = {
   UNIQUE_BONUS: 10,
 
   // Letter pools
-  CONSONANTS: 'กขคงจฉชซญดตถทธนบปผฝพฟภมยรลวศษสหอฮ'.split(''),
-  VOWELS: ['า', 'ิ', 'ี', 'ึ', 'ื', 'ุ', 'ู', 'เ', 'แ', 'โ', 'ไ', 'ะ', 'ั', 'ำ'],
-  TONES: ['่', '้', '๊', '๋'],
+  CONSONANTS: 'กขคงจฉชซญฐณดตถทธนบปผฝพฟภมยรลวศษสหอฮ'.split(''),
+  VOWELS: ['า', 'ิ', 'ี', 'ึ', 'ื', 'ุ', 'ู', 'เ', 'แ', 'โ', 'ใ', 'ไ', 'ะ', 'ั', 'ำ'],
+  TONES: ['่', '้', '๊', '๋', '็', '์'],
 };

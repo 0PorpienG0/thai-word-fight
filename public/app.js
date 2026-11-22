@@ -1,11 +1,17 @@
 (() => {
   const $ = (id) => document.getElementById(id);
-  const VOWELS = new Set(['า', 'ิ', 'ี', 'ึ', 'ื', 'ุ', 'ู', 'เ', 'แ', 'โ', 'ไ', 'ะ', 'ั', 'ำ']);
-  const ABOVE = new Set(['ิ', 'ี', 'ึ', 'ื', 'ั', '่', '้', '๊', '๋']);
-  const TONES = new Set(['่', '้', '๊', '๋']);
+  const VOWELS = new Set(['า', 'ิ', 'ี', 'ึ', 'ื', 'ุ', 'ู', 'เ', 'แ', 'โ', 'ใ', 'ไ', 'ะ', 'ั', 'ำ']);
+  const ABOVE = new Set(['ิ', 'ี', 'ึ', 'ื', 'ั', '่', '้', '๊', '๋', '็', '์']);
+  // The Marks group: tone marks plus ็ and ์.
+  const TONES = new Set(['่', '้', '๊', '๋', '็', '์']);
   const SCORING_DESC = {
     total: 'Every word you find adds to your score.',
     best: 'Only your best word each round counts. Longer words score more.',
+  };
+  const DIFFICULTY_DESC = {
+    easy: 'Letters come from everyday words.',
+    medium: 'About half the rounds have one uncommon letter.',
+    hard: 'Every round has one uncommon letter.',
   };
   const BELOW = new Set(['ุ', 'ู']);
 
@@ -392,7 +398,7 @@
   });
 
   // ---------- lobby ----------
-  // Letter types: consonants are always on; vowels and tone marks toggle.
+  // Letter types: consonants are always on; vowels and marks toggle.
   document.querySelectorAll('[data-type]').forEach((b) => (b.onclick = () => {
     if (b.dataset.type === 'consonant') return;
     const cur = new Set(state.letterTypes || ['consonant']);
@@ -402,17 +408,20 @@
   document.querySelectorAll('[data-scoring]').forEach((b) => (b.onclick = () => {
     if (b.getAttribute('aria-checked') !== 'true') action('scoring', { scoring: b.dataset.scoring });
   }));
+  document.querySelectorAll('[data-difficulty]').forEach((b) => (b.onclick = () => {
+    if (b.getAttribute('aria-checked') !== 'true') action('difficulty', { difficulty: b.dataset.difficulty });
+  }));
   // Radio group keys: arrows move the choice.
-  document.querySelector('.segmented').addEventListener('keydown', (e) => {
+  document.querySelectorAll('.segmented').forEach((g) => g.addEventListener('keydown', (e) => {
     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
-    const btns = [...e.currentTarget.querySelectorAll('[data-scoring]')];
+    const btns = [...e.currentTarget.querySelectorAll('[role="radio"]')];
     const i = btns.indexOf(document.activeElement);
     if (i < 0 || btns[i].disabled) return;
     e.preventDefault();
     const next = btns[(i + (e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 1) + btns.length) % btns.length];
     next.focus();
     next.click();
-  });
+  }));
   // Host buttons: one request at a time, and say so if the server can't be reached.
   const hostButton = (btn, type) => (btn.onclick = async () => {
     if (btn.disabled) return;
@@ -559,6 +568,13 @@
       b.disabled = !isHost();
     });
     $('scoring-desc').textContent = SCORING_DESC[scoring];
+    const difficulty = state.difficulty || 'easy';
+    document.querySelectorAll('[data-difficulty]').forEach((b) => {
+      b.setAttribute('aria-checked', b.dataset.difficulty === difficulty);
+      b.tabIndex = b.dataset.difficulty === difficulty ? 0 : -1;
+      b.disabled = !isHost();
+    });
+    $('difficulty-desc').textContent = DIFFICULTY_DESC[difficulty];
     $('settings-note').hidden = isHost();
     $('btn-start').hidden = !isHost();
     $('lobby-wait').hidden = isHost();

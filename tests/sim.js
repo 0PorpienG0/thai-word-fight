@@ -15,6 +15,24 @@ assert.deepStrictEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 20].map((n) => config.LE
 assert.deepStrictEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 30].map((n) => config.bestLengthPoints(n)),
   [10, 20, 35, 55, 80, 110, 140, 170, 200, 350, 500, 800]);
 
+// Uncommon letters = game letters in fewer than 10,000 words; medium gives one in about half the rounds.
+assert.deepStrictEqual([...dict.uncommonLetters].sort(), [...'ฉซญฐณถธผฝฟภศษฮึืโใำ๊๋็'].sort(), 'uncommon letter list');
+{
+  const all = ['consonant', 'vowel', 'tone'];
+  for (let i = 0; i < 40; i++) {
+    const h = dict.makePuzzle(2 + (i % 2), all, new Set(), 'hard');
+    assert.strictEqual(h.letters.filter(dict.isUncommon).length, 1, 'hard puzzle has exactly one uncommon letter');
+    assert.ok(h.letters.filter((l) => dict.typeOf(l) === 'tone').length <= 1, 'at most one mark');
+  }
+  let withUncommon = 0;
+  for (let i = 0; i < 200; i++) {
+    const m = dict.makePuzzle(2, all, new Set(), 'medium');
+    assert.ok(m.uncommon.length <= 1, 'medium puzzle has at most one uncommon letter');
+    withUncommon += m.uncommon.length;
+  }
+  assert.ok(withUncommon > 70 && withUncommon < 130, 'medium: about half the rounds get an uncommon letter (' + withUncommon + '/200)');
+}
+
 const server = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
   env: { ...process.env, PORT, BONUS_LETTER_CHANCE: 1, ROUND_SECONDS: 2, COUNTDOWN_SECONDS: 0.3, REVEAL_SECONDS_BASE: 0.5, REVEAL_SECONDS_PER_PLAYER: 0.1, HOST_GRACE_SECONDS: 0.6 },
   stdio: ['ignore', 'pipe', 'inherit'],
@@ -113,6 +131,7 @@ async function main() {
     assert.ok(types.filter((t) => t === 'tone').length <= 1, 'at most one tone mark');
     if (s.bonus) assert.ok(dict.typeOf(s.bonus) && !(dict.typeOf(s.bonus) === 'tone' && types.includes('tone')), 'bonus fits the letter types');
     vowelRounds += types.some((t) => t !== 'consonant') ? 1 : 0;
+    assert.deepStrictEqual(s.uncommon, letters.filter(dict.isUncommon), 'uncommon letters are flagged');
 
     let answers = words.filter((w) => /^[฀-๿]+$/.test(w) && letters.every((l) => w.includes(l)));
     // Bonus letter: only on 2-letter rounds (chance forced to 1 here); optional, ×1.25 when used.
@@ -192,12 +211,21 @@ async function main() {
   await waitFor(() => st[1].scoring === 'best');
   assert.ok((await post('action', { ...host, type: 'letters', types: [] })).ok);
   await waitFor(() => st[1].letterTypes.join() === 'consonant');
+  // Difficulty: host only; this game runs on Hard (exactly one uncommon letter every round).
+  assert.strictEqual(st[1].difficulty, 'easy', 'difficulty starts on easy');
+  assert.strictEqual((await post('action', { ...b, type: 'difficulty', difficulty: 'hard' })).ok, false, 'non-host cannot change difficulty');
+  assert.strictEqual((await post('action', { ...host, type: 'difficulty', difficulty: 'nope' })).ok, false, 'unknown difficulty refused');
+  assert.ok((await post('action', { ...host, type: 'difficulty', difficulty: 'hard' })).ok);
+  await waitFor(() => st[1].difficulty === 'hard');
   assert.ok((await post('action', { ...host, type: 'start' })).ok);
   const bestTotals = new Map();
   for (let round = 1; round <= 5; round++) {
     const s = await waitFor(() => st[0].phase === 'playing' && st[0].round === round && st[0]);
     const letters = s.letters;
     assert.ok(letters.every((l) => dict.typeOf(l) === 'consonant'), 'consonants only');
+    assert.strictEqual(letters.filter(dict.isUncommon).length, 1, 'hard: exactly one uncommon letter');
+    assert.deepStrictEqual(s.uncommon, letters.filter(dict.isUncommon));
+    if (s.bonus) assert.ok(!dict.isUncommon(s.bonus), 'hard: bonus letter is common');
     const answers = words.filter((w) => /^[฀-๿]+$/.test(w) && letters.every((l) => w.includes(l)));
     // A sends a short and a long word; B sends one of A's words (shared, no bonus in this mode).
     const byLen = [...answers].sort((x, y) => dict.wordLength(x) - dict.wordLength(y));
@@ -232,7 +260,7 @@ async function main() {
   }
   await waitFor(() => st[0].phase === 'final');
   assert.ok((await post('action', { ...host, type: 'lobby' })).ok);
-  await waitFor(() => st[0].phase === 'lobby' && st[0].scoring === 'best'); // scoring choice kept in the lobby
+  await waitFor(() => st[0].phase === 'lobby' && st[0].scoring === 'best' && st[0].difficulty === 'hard'); // settings kept in the lobby
   console.log('best word mode OK');
 
   // Host reloads the page (connection drops, comes back): still host.

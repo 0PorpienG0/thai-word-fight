@@ -62,6 +62,14 @@
       </div>
     </div>
 
+    <div class="panel">
+      <div class="block-head"><h3>Scoring</h3></div>
+      <div class="modes" role="radiogroup">
+        <button data-scoring="total" class="mode" role="radio"><span class="mode-ico">Σ</span><b>Total</b><small>every word adds up</small></button>
+        <button data-scoring="best" class="mode" role="radio"><span class="mode-ico">★</span><b>Best word</b><small>only your best word counts · longer = more</small></button>
+      </div>
+    </div>
+
     <div class="sticky-cta">
       <button id="btn-start" class="btn primary big">Start game</button>
       <p id="lobby-wait" class="wait"><span class="dots-loader"><i></i><i></i><i></i></span>Waiting for the host to start</p>
@@ -98,7 +106,7 @@
         <p id="feedback" class="feedback" aria-live="polite"></p>
         <div class="mywords-head">
           <span class="mw-label">My words <b id="my-count">0</b></span>
-          <span class="mw-points"><b id="my-points">0</b> pts</span>
+          <span class="mw-points"><span id="my-points-label"></span><b id="my-points">0</b> pts</span>
         </div>
         <ul id="my-words" class="chips"></ul>
       </div>

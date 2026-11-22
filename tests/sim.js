@@ -9,6 +9,12 @@ const PORT = 3123;
 const BASE = `http://localhost:${PORT}`;
 const words = dict.list;
 
+// Length tables: Total is capped at 10 letters, Best word has no cap (+30 per letter after 7).
+assert.deepStrictEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 20].map((n) => config.LENGTH_POINTS[Math.min(n, config.LENGTH_POINTS.length - 1)]),
+  [20, 30, 45, 60, 80, 100, 120, 145, 170, 170, 170]);
+assert.deepStrictEqual([2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 30].map((n) => config.bestLengthPoints(n)),
+  [10, 20, 35, 55, 80, 110, 140, 170, 200, 350, 500, 800]);
+
 const server = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
   env: { ...process.env, PORT, BONUS_LETTER_CHANCE: 1, ROUND_SECONDS: 2, COUNTDOWN_SECONDS: 0.3, REVEAL_SECONDS_BASE: 0.5, REVEAL_SECONDS_PER_PLAYER: 0.1, HOST_GRACE_SECONDS: 0.6 },
   stdio: ['ignore', 'pipe', 'inherit'],
@@ -171,6 +177,54 @@ async function main() {
   // back to lobby and play again resets
   assert.ok((await post('action', { ...host, type: 'lobby' })).ok);
   await waitFor(() => st[0].phase === 'lobby' && st[0].scoreboard.every((p) => p.total === 0));
+
+  // Best word mode: only the host can switch; each player's round score is their single best word,
+  // length points follow config.bestLengthPoints, and there is no unique or MVP bonus.
+  assert.strictEqual((await post('action', { ...b, type: 'scoring', scoring: 'best' })).ok, false, 'non-host cannot change scoring');
+  assert.strictEqual((await post('action', { ...host, type: 'scoring', scoring: 'nope' })).ok, false, 'unknown scoring refused');
+  assert.ok((await post('action', { ...host, type: 'scoring', scoring: 'best' })).ok);
+  await waitFor(() => st[1].scoring === 'best');
+  assert.ok((await post('action', { ...host, type: 'start' })).ok);
+  const bestTotals = new Map();
+  for (let round = 1; round <= 5; round++) {
+    const s = await waitFor(() => st[0].phase === 'playing' && st[0].round === round && st[0]);
+    const letters = s.letters;
+    const answers = words.filter((w) => /^[฀-๿]+$/.test(w) && letters.every((l) => w.includes(l)));
+    // A sends a short and a long word; B sends one of A's words (shared, no bonus in this mode).
+    const byLen = [...answers].sort((x, y) => dict.wordLength(x) - dict.wordLength(y));
+    const picks = [byLen[0], byLen[byLen.length - 1]];
+    for (const w of picks) {
+      const r = await post('action', { ...host, type: 'submit', word: w });
+      assert.ok(r.ok, 'valid ' + w);
+      const len = dict.wordLength(w);
+      const sw = dict.scoreWord(w, 'best');
+      assert.strictEqual(sw.lengthPts, config.bestLengthPoints(len));
+      let mult = letters.length === 3 ? config.THREE_LETTER_MULTIPLIER : 1;
+      if (r.entry.bonus) mult *= config.BONUS_LETTER_MULTIPLIER;
+      assert.strictEqual(r.entry.points, Math.round((sw.base * mult) / 5) * 5, 'best-mode points for ' + w);
+    }
+    assert.ok((await post('action', { ...b, type: 'submit', word: picks[0] })).ok);
+
+    const rv = await waitFor(() => (st[1].phase === 'reveal' || st[1].phase === 'final') && st[1].result && st[1].result.round === round && st[1]);
+    const r = rv.result;
+    assert.strictEqual(r.scoring, 'best');
+    const pa = r.players.find((p) => p.id === host.id);
+    const pb = r.players.find((p) => p.id === b.id);
+    const top = Math.max(...pa.words.map((w) => w.points));
+    assert.strictEqual(pa.score, top, 'round score = best word only');
+    assert.strictEqual(pa.words.filter((w) => w.best).length, 1, 'exactly one best word');
+    assert.strictEqual(pa.words.find((w) => w.best).points, top);
+    assert.strictEqual(pb.score, pb.words[0].points);
+    assert.ok(r.players.every((p) => p.uniquePoints === 0 && p.words.every((w) => !w.unique)), 'no unique bonus');
+    assert.strictEqual(r.mvp.bonus, 0, 'no MVP bonus');
+    for (const p of r.players) bestTotals.set(p.id, (bestTotals.get(p.id) || 0) + p.score);
+    assert.strictEqual(pa.total, bestTotals.get(host.id));
+    console.log(`best round ${round}: ${letters.join('+')} A=${pa.score} [${pa.words.map((w) => w.word + ':' + w.points + (w.best ? '*' : '')).join(', ')}] B=${pb.score}`);
+  }
+  await waitFor(() => st[0].phase === 'final');
+  assert.ok((await post('action', { ...host, type: 'lobby' })).ok);
+  await waitFor(() => st[0].phase === 'lobby' && st[0].scoring === 'best'); // scoring choice kept in the lobby
+  console.log('best word mode OK');
 
   // Host reloads the page (connection drops, comes back): still host.
   ctrls[0].abort();

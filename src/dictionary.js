@@ -22,10 +22,10 @@ function has(word) {
   return dict.set.has(word);
 }
 
-function scoreWord(word) {
+function scoreWord(word, scoring = 'total') {
   const len = wordLength(word);
   const table = config.LENGTH_POINTS;
-  const lengthPts = table[Math.min(len, table.length - 1)];
+  const lengthPts = scoring === 'best' ? config.bestLengthPoints(len) : table[Math.min(len, table.length - 1)];
   const rarity = config.RARITY_BONUS[dict.level.get(word) || 0];
   return { length: len, lengthPts, rarity, base: lengthPts + rarity };
 }

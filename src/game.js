@@ -18,6 +18,7 @@ class Room {
     this.code = code;
     this.onChange = onChange; // called whenever clients should get fresh state
     this.mode = 'consonant';
+    this.scoring = 'total'; // 'total' = all words add up, 'best' = only each player's best word counts
     this.hostId = null;
     this.players = new Map();
     this.phase = 'lobby';
@@ -128,6 +129,13 @@ class Room {
     this.changed();
   }
 
+  setScoring(p, scoring) {
+    if (p.id !== this.hostId || this.phase !== 'lobby') return 'เปลี่ยนโหมดได้เฉพาะหัวห้องในห้องรอ';
+    if (!config.SCORINGS.includes(scoring)) return 'โหมดไม่ถูกต้อง';
+    this.scoring = scoring;
+    this.changed();
+  }
+
   start(p) {
     if (p.id !== this.hostId) return 'เฉพาะหัวห้องกดเริ่มได้';
     if (this.phase !== 'lobby' && this.phase !== 'final') return 'เกมกำลังเล่นอยู่';
@@ -218,7 +226,7 @@ class Room {
     if (missing.length) return { ok: false, error: 'ขาดตัว ' + missing.join(' ') };
     if (!dict.has(word)) return { ok: false, error: 'ไม่มีในพจนานุกรม' };
 
-    const s = dict.scoreWord(word);
+    const s = dict.scoreWord(word, this.scoring);
     let mult = this.puzzle.letters.length >= 3 ? config.THREE_LETTER_MULTIPLIER : 1;
     const bonus = !!this.puzzle.bonus && word.includes(this.puzzle.bonus);
     if (bonus) mult *= config.BONUS_LETTER_MULTIPLIER;
@@ -244,11 +252,14 @@ class Room {
       }
     }
 
+    // Best word mode: no unique or MVP bonus; the round score is the player's best word only.
+    const best = this.scoring === 'best';
     // A word nobody else in the room wrote earns a flat bonus (only meaningful with 2+ players).
-    const versus = players.length >= 2;
+    const versus = players.length >= 2 && !best;
+    const mvpBonus = best ? 0 : config.MVP_BONUS;
     const rows = players.map((p) => {
       const words = [...p.words]
-        .sort((a, b) => b.points - a.points)
+        .sort((a, b) => b.points - a.points || a.at - b.at)
         .map((w) => {
           const sharedWith = finders.get(w.word).filter((o) => o.id !== p.id).map((o) => o.name);
           const unique = versus && sharedWith.length === 0;
@@ -262,11 +273,12 @@ class Room {
             uniqueBonus: unique ? config.UNIQUE_BONUS : 0,
           };
         });
-      const wordPoints = words.reduce((s, w) => s + w.points, 0);
+      if (best && words.length) words[0].best = true; // sorted: highest points, earliest first
+      const wordPoints = best ? (words.length ? words[0].points : 0) : words.reduce((s, w) => s + w.points, 0);
       const uniqueCount = words.filter((w) => w.unique).length;
       const uniquePoints = uniqueCount * config.UNIQUE_BONUS;
       const isMvp = !!mvp && mvp.playerId === p.id;
-      const score = wordPoints + uniquePoints + (isMvp ? config.MVP_BONUS : 0);
+      const score = wordPoints + uniquePoints + (isMvp ? mvpBonus : 0);
       p.total += score;
       return { id: p.id, name: p.name, words, count: words.length, uniqueCount, uniquePoints, score, mvp: isMvp, total: p.total };
     });
@@ -277,8 +289,9 @@ class Room {
       round: this.round,
       letters: this.puzzle.letters,
       bonus: this.puzzle.bonus,
+      scoring: this.scoring,
       players: rows,
-      mvp: mvp && { word: mvp.word, points: mvp.points, playerName: mvp.playerName, bonus: config.MVP_BONUS },
+      mvp: mvp && { word: mvp.word, points: mvp.points, playerName: mvp.playerName, bonus: mvpBonus },
     };
   }
 
@@ -300,6 +313,7 @@ class Room {
     const v = {
       code: this.code,
       mode: this.mode,
+      scoring: this.scoring,
       phase: this.phase,
       round: this.round,
       rounds: config.ROUNDS,

@@ -22,9 +22,19 @@ module.exports = {
   // A puzzle must have at least this many dictionary answers.
   MIN_SOLUTIONS: 30,
 
-  // Points by word length (index = length). 9+ uses the last value.
-  LENGTH_POINTS: [0, 0, 20, 30, 40, 55, 70, 90, 110, 130],
+  // Total scoring: points by word length (index = length). 10+ uses the last value (capped).
+  LENGTH_POINTS: [0, 0, 20, 30, 45, 60, 80, 100, 120, 145, 170],
   MIN_WORD_LENGTH: 2,
+  // "Best word" scoring: only each player's best word counts, no length cap.
+  // Steps grow +10, +15, +20, +25, +30, then stay at +30 per letter:
+  // 2→10, 3→20, 4→35, 5→55, 6→80, 7→110, 8→140, 9→170, 10→200, 15→350, 20→500 …
+  BEST_LENGTH_POINTS: [0, 0, 10, 20, 35, 55, 80, 110],
+  BEST_POINTS_PER_EXTRA_LETTER: 30,
+  bestLengthPoints(len) {
+    const t = this.BEST_LENGTH_POINTS;
+    return len < t.length ? t[len] : t[t.length - 1] + (len - (t.length - 1)) * this.BEST_POINTS_PER_EXTRA_LETTER;
+  },
+  SCORINGS: ['total', 'best'],
 
   // Rarity bonus by level from data/words.tsv: common 40% / uncommon 30% / rare 20% / very rare 10%.
   RARITY_BONUS: [0, 10, 20, 30],

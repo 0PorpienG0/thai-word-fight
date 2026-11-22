@@ -387,7 +387,8 @@
   });
 
   // ---------- lobby ----------
-  document.querySelectorAll('.mode').forEach((b) => (b.onclick = () => action('mode', { mode: b.dataset.mode })));
+  document.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => action('mode', { mode: b.dataset.mode })));
+  document.querySelectorAll('[data-scoring]').forEach((b) => (b.onclick = () => action('scoring', { scoring: b.dataset.scoring })));
   // Host buttons: one request at a time, and say so if the server can't be reached.
   const hostButton = (btn, type) => (btn.onclick = async () => {
     if (btn.disabled) return;
@@ -523,8 +524,9 @@
       .join(''));
     state.scoreboard.forEach((p) => seen.add(p.id));
     document.querySelectorAll('.mode').forEach((b) => {
-      b.classList.toggle('active', b.dataset.mode === state.mode);
-      b.setAttribute('aria-checked', b.dataset.mode === state.mode);
+      const on = b.dataset.mode ? b.dataset.mode === state.mode : b.dataset.scoring === (state.scoring || 'total');
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-checked', on);
       b.disabled = !isHost();
     });
     $('btn-start').hidden = !isHost();
@@ -689,24 +691,37 @@
         $('word').focus();
       }
       $('my-count').textContent = s.myWords.length;
-      const pts = s.myWords.reduce((a, w) => a + w.points, 0);
+      // Best word mode: only the highest-scoring word counts (earliest wins a tie).
+      const bestMode = s.scoring === 'best';
+      const bestIdx = bestMode ? bestWordIndex(s.myWords) : -1;
+      $('my-points-label').textContent = bestMode ? 'Best ' : '';
+      const pts = bestMode ? (bestIdx < 0 ? 0 : s.myWords[bestIdx].points) : s.myWords.reduce((a, w) => a + w.points, 0);
       if ($('my-points').textContent !== String(pts)) {
         $('my-points').textContent = pts;
         if (pts) { $('my-points').classList.remove('bump'); void $('my-points').offsetWidth; $('my-points').classList.add('bump'); }
       }
       // Rebuild only when my word list changes; the newest chip animates in.
-      const wordsKey = s.round + ':' + s.myWords.length;
+      const wordsKey = s.round + ':' + s.myWords.length + ':' + bestIdx;
       if ($('my-words').dataset.key !== wordsKey) {
         $('my-words').dataset.key = wordsKey;
-        $('my-words').innerHTML = [...s.myWords].reverse().map((w, i) => chip(w, '', i === 0 ? 'new' : '')).join('');
+        const last = s.myWords.length - 1;
+        $('my-words').innerHTML = s.myWords.map((w, i) => chip(w, '', (i === last ? 'new ' : '') + (!bestMode ? '' : i === bestIdx ? 'best' : 'off')))
+          .reverse().join('');
       }
     } else {
       renderReveal();
     }
   }
 
-  function wordChips(words) {
+  function bestWordIndex(words) {
+    let b = -1;
+    words.forEach((w, i) => { if (b < 0 || w.points > words[b].points) b = i; });
+    return b;
+  }
+
+  function wordChips(words, bestMode) {
     if (!words.length) return '<span class="no-words">No words this round</span>';
+    if (bestMode) return '<ul class="chips">' + words.map((w) => chip(w, '', w.best ? 'best' : 'off')).join('') + '</ul>';
     // Words nobody else wrote get a white "+10" corner badge that pops in after the chips appear.
     return '<ul class="chips">' + words.map((w, i) =>
       chip(w, w.unique ? `<span class="uq" style="animation-delay:${(0.5 + Math.min(i, 8) * 0.07).toFixed(2)}s">+${w.uniqueBonus}</span>` : '', w.unique ? 'uniq' : '')
@@ -739,15 +754,15 @@
         ${avatar(p.name, 'lg')}
         <div class="who">${esc(p.name)}${meTag(p)}</div>
         <div class="big" data-score="${p.score}">+${p.score}</div>
-        <div class="sub"><b>${plural(p.count, 'word')}</b>${p.uniqueCount ? ` · <span class="uq-sum">${p.uniqueCount} unique +${p.uniquePoints}</span>` : ''}${p.mvp ? ` · MVP +${r.mvp.bonus}` : ''} · total <b>${p.total}</b></div>
-        ${wordChips(p.words)}`,
+        <div class="sub"><b>${plural(p.count, 'word')}</b>${r.scoring === 'best' ? (p.count ? ' · best word counts' : '') : `${p.uniqueCount ? ` · <span class="uq-sum">${p.uniqueCount} unique +${p.uniquePoints}</span>` : ''}${p.mvp ? ` · MVP +${r.mvp.bonus}` : ''}`} · total <b>${p.total}</b></div>
+        ${wordChips(p.words, r.scoring === 'best')}`,
     }));
     cards.push({
       cls: 'mvp-card',
       html: r.mvp
         ? `<div class="rays"></div><div class="mvp-trophy">${icon('trophy')}</div><span class="mvp-label">MVP WORD OF THE ROUND</span><div class="w" style="${fitWord(r.mvp.word, 46)}">${esc(r.mvp.word)}</div>
            <div class="mvp-meta">${avatar(r.mvp.playerName)}<span>${esc(r.mvp.playerName)}</span><span class="mvp-pts">${r.mvp.points} pts</span></div>
-           <span class="mvp-bonus">MVP BONUS +${r.mvp.bonus}</span>`
+           ${r.mvp.bonus ? `<span class="mvp-bonus">MVP BONUS +${r.mvp.bonus}</span>` : ''}`
         : `<div class="mvp-trophy">${icon('trophy')}</div><span class="mvp-label">NO MVP</span><div class="sub" style="margin-top:8px">Nobody sent a word this round</div>`,
     });
     const mvpIdx = cards.length - 1;

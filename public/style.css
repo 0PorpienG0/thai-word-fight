@@ -502,6 +502,9 @@ input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 4px
 }
 @keyframes uq-pop { from { opacity: 0; transform: scale(.3) rotate(-20deg); } }
 .uq-sum { color: var(--text); font-weight: 600; }
+/* Best word mode: the word that counts gets a gold ring, the rest fade back. */
+.chips li.best { outline: 2px solid var(--gold); outline-offset: 2px; }
+.chips li.off { opacity: .45; }
 #my-words li.new { animation: chip-in .4s var(--spring); }
 @keyframes chip-in { from { opacity: 0; transform: scale(.6) translateY(-10px); } }
 

@@ -11,11 +11,36 @@ const PUBLIC = path.join(__dirname, 'public');
 const rooms = new Map();
 const streams = new Map(); // roomCode -> Map(playerId -> Set(res))
 
-function broadcast(room) {
+// Send fresh state to everyone in a room. Many changes in a row become one send:
+// - most changes (phase, settings, players) go out on the next tick;
+// - word submits only change other players' word counts, so they're merged for up to BATCH_MS.
+// Without this, N players submitting meant N x N full-state messages.
+const BATCH_MS = Number(process.env.BROADCAST_BATCH_MS || 250);
+const pending = new Map(); // roomCode -> { timer, due }
+
+function broadcast(room, batch = false) {
+  const due = Date.now() + (batch ? BATCH_MS : 0);
+  const p = pending.get(room.code);
+  if (p && p.due <= due) return; // a send that covers this change is already on its way
+  if (p) clearTimeout(p.timer);
+  const timer = setTimeout(() => {
+    pending.delete(room.code);
+    sendState(room);
+  }, due - Date.now());
+  pending.set(room.code, { timer, due });
+}
+
+function sendState(room) {
   const subs = streams.get(room.code);
-  if (!subs) return;
+  if (!subs || !subs.size) return;
+  // Shared part is serialised once; each player only adds their own id and words.
+  const shared = JSON.stringify(room.sharedView()).slice(0, -1);
   for (const [pid, set] of subs) {
-    const data = `data: ${JSON.stringify(room.view(pid))}\n\n`;
+    if (!set.size) continue;
+    const mine = JSON.stringify(room.playerView(pid)).slice(1);
+    const data = `data: ${shared},${mine}
+
+`;
     for (const res of set) res.write(data);
   }
 }
@@ -48,6 +73,8 @@ setInterval(() => {
     const anyone = subs && [...subs.values()].some((s) => s.size > 0);
     if (!anyone && Date.now() - room.lastActivity > 10 * 60 * 1000) {
       room.destroy();
+      if (pending.has(code)) clearTimeout(pending.get(code).timer);
+      pending.delete(code);
       rooms.delete(code);
       streams.delete(code);
     }

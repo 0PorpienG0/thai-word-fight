@@ -279,7 +279,8 @@ class Room {
     if (bonus) mult *= config.BONUS_LETTER_MULTIPLIER;
     const entry = { word, length: s.length, rarity: s.rarity, bonus, points: Math.round((s.base * mult) / config.ROUND_POINTS_TO) * config.ROUND_POINTS_TO, at: Date.now() };
     p.words.push(entry);
-    this.changed();
+    // Other players only see word counts change, so batch these (see server.js broadcast throttle).
+    this.changed(true);
     return { ok: true, entry };
   }
 
@@ -358,8 +359,8 @@ class Room {
     return best;
   }
 
-  view(forId) {
-    const me = this.players.get(forId);
+  // The part of the state every player gets (built once per broadcast, not once per player).
+  sharedView() {
     const v = {
       code: this.code,
       letterTypes: this.letterTypes,
@@ -372,7 +373,6 @@ class Room {
       round: this.round,
       rounds: config.ROUNDS,
       hostId: this.hostId,
-      meId: forId,
       endsAt: this.endsAt,
       phaseMs: this.phaseMs || 0,
       serverNow: Date.now(),
@@ -382,20 +382,33 @@ class Room {
       bonus: this.phase === 'countdown' ? null : this.puzzle && this.puzzle.bonus,
       uncommon: this.phase === 'countdown' ? null : this.puzzle && this.puzzle.uncommon,
       bonusMultiplier: config.BONUS_LETTER_MULTIPLIER,
-      myWords: me ? me.words.map(({ word, points, rarity, bonus }) => ({ word, points, rarity, bonus })) : [],
     };
     if (this.phase === 'reveal' || this.phase === 'final') v.result = this.lastResult;
     if (this.phase === 'final') v.gameMvp = this.gameMvp();
     return v;
   }
 
+  // The part that differs per player.
+  playerView(forId) {
+    const me = this.players.get(forId);
+    return {
+      meId: forId,
+      myWords: me ? me.words.map(({ word, points, rarity, bonus }) => ({ word, points, rarity, bonus })) : [],
+    };
+  }
+
+  view(forId) {
+    return { ...this.sharedView(), ...this.playerView(forId) };
+  }
+
   touch() {
     this.lastActivity = Date.now();
   }
 
-  changed() {
+  // batch = true: fine to merge with other updates for a moment (word submits).
+  changed(batch = false) {
     this.touch();
-    this.onChange(this);
+    this.onChange(this, batch);
   }
 
   destroy() {

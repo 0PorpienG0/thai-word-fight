@@ -19,6 +19,7 @@
   let state = null;
   let es = null;
   let clockOffset = 0;
+  let clockSamples = [];
   let revealedKey = null;
   let revealTimers = [];
   let finalShown = false;
@@ -261,10 +262,15 @@
     if (es) es.close();
     const q = new URLSearchParams({ room: creds.code, id: creds.id, token: creds.token });
     es = new EventSource('/events?' + q);
+    clockSamples = [];
     es.onmessage = (e) => {
       const s = JSON.parse(e.data);
       if (s.removed) return exitRoom(s.removed === 'kicked' ? 'The host removed you from the room.' : '');
-      clockOffset = s.serverNow - Date.now();
+      // serverNow is stamped before the message travels, so each sample reads a little low by the network delay,
+      // and by a varying amount. Use the best of the last few so the timer doesn't jump about.
+      clockSamples.push(s.serverNow - Date.now());
+      if (clockSamples.length > 8) clockSamples.shift();
+      clockOffset = Math.max(...clockSamples);
       state = s;
       render();
     };
@@ -574,6 +580,12 @@
     }
     if (!state) return; // left the room while the word was in flight
     if (r.ok) {
+      // Show the new word right away; the server batches its own update by a fraction of a second.
+      if (state.phase === 'playing' && !state.myWords.some((w) => w.word === r.entry.word)) {
+        const { word: w, points, rarity, bonus } = r.entry;
+        state.myWords = [...state.myWords, { word: w, points, rarity, bonus }];
+        render();
+      }
       fb.className = 'feedback ok pop';
       fb.textContent = r.entry.word + (r.entry.bonus ? ` · bonus ×${state.bonusMultiplier || 1.25}` : '');
       floatPoints(r.entry);
@@ -958,10 +970,13 @@
       // Already draining. If it fell behind the real clock (tab was in the background, slow
       // phone), restart it from where it should be.
       if (phase === 'countdown') return;
+      // Reading the transform forces a style pass, so only check about once a second.
+      if (++fill._ticks % 5) return;
       const m = /matrix\(([-\d.e]+)/.exec(getComputedStyle(fill).transform);
       if (!m || Math.abs(parseFloat(m[1]) - want) < 0.04) return;
     }
     fill.dataset.key = key;
+    fill._ticks = 0;
     fill.style.transition = 'none';
     fill.style.transform = `scaleX(${want})`;
     if (phase === 'countdown' || reduced) return;
